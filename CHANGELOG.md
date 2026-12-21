@@ -2,6 +2,18 @@
 
 All notable changes to Project AURA are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] — 2026-12-22
+
+### Added
+- **Keyboard Shortcuts Cheat Sheet (`?`):** Added `src/components/shell/ShortcutsModal.tsx` listing global desktop bindings, emergency stop hotkey, and in-app navigation shortcuts. Accessible via `?` (outside inputs) or **Show Keyboard Shortcuts** in the `⌘K` / `Ctrl+K` Command Palette.
+- **Safe Settings Backup & Restore:** Added `src/lib/settingsBackup.ts` and a **Backup & Restore (Non-Secret)** card in **Settings → Safety**. Defensively strips forbidden secret keys on export and rejects imports containing credential fields.
+- **Live Vision Studio Polish:** Added one-click **Copy Result** button and session **Recent Analyses** history (last 6 runs) with quick restore and copy actions.
+- **Tasks Recent Runs History:** `TasksView` now records the last 8 finished computer-control runs (`completed`, `failed`, `cancelled`, `emergency_stopped`) with step counts and timestamps.
+- Added test suite `src/__tests__/v14-polish.test.tsx`.
+
+### Changed
+- Replaced the last stale `Phase 4 Active` badge in `VisionView` with `Multimodal`.
+
 ## [1.3.0] — 2026-12-21
 
 ### Added

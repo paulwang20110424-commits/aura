@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -46,6 +47,23 @@ const STATUS_BADGE: Record<
   failed: { label: 'Stopped / Error', variant: 'warning' },
 };
 
+interface TaskHistoryItem {
+  key: string;
+  goal: string;
+  status: TaskSnapshot['status'];
+  stepsCompleted: number;
+  stepsTotal: number;
+  updatedAtMs: number;
+  error: string | null;
+}
+
+const TERMINAL_STATUSES = new Set<TaskSnapshot['status']>([
+  'completed',
+  'failed',
+  'cancelled',
+  'emergency_stopped',
+]);
+
 export function TasksView({
   taskSnapshot,
   isTauri,
@@ -57,6 +75,38 @@ export function TasksView({
   onResetEmergencyStop,
   onNavigate,
 }: TasksViewProps) {
+  const [recentRuns, setRecentRuns] = useState<TaskHistoryItem[]>([]);
+
+  useEffect(() => {
+    if (!taskSnapshot.goal || !TERMINAL_STATUSES.has(taskSnapshot.status)) {
+      return;
+    }
+    const key = `${taskSnapshot.task_id ?? 'task'}-${taskSnapshot.updated_at_ms}`;
+    setRecentRuns((prev) => {
+      if (prev.some((item) => item.key === key)) return prev;
+      return [
+        {
+          key,
+          goal: taskSnapshot.goal ?? 'Untitled task',
+          status: taskSnapshot.status,
+          stepsCompleted: taskSnapshot.steps_completed,
+          stepsTotal: taskSnapshot.steps_total,
+          updatedAtMs: taskSnapshot.updated_at_ms || Date.now(),
+          error: taskSnapshot.last_error,
+        },
+        ...prev,
+      ].slice(0, 8);
+    });
+  }, [
+    taskSnapshot.goal,
+    taskSnapshot.last_error,
+    taskSnapshot.status,
+    taskSnapshot.steps_completed,
+    taskSnapshot.steps_total,
+    taskSnapshot.task_id,
+    taskSnapshot.updated_at_ms,
+  ]);
+
   const statusInfo = STATUS_BADGE[taskSnapshot.status];
   const isActive =
     taskSnapshot.status === 'running' ||
@@ -344,6 +394,42 @@ export function TasksView({
           </Card>
         </div>
       </div>
+
+      {recentRuns.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Recent Runs</CardTitle>
+            <CardDescription>
+              Last {recentRuns.length} finished computer-control tasks in this session.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2">
+              {recentRuns.map((run) => {
+                const badge = STATUS_BADGE[run.status];
+                return (
+                  <li
+                    key={run.key}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 px-3 py-2 text-[12.5px]"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium text-[var(--fg-primary)]">
+                        {run.goal}
+                      </div>
+                      <div className="text-[11px] text-[var(--fg-tertiary)] font-mono">
+                        {run.stepsCompleted}/{run.stepsTotal} steps ·{' '}
+                        {new Date(run.updatedAtMs).toLocaleTimeString()}
+                        {run.error ? ` · ${run.error}` : ''}
+                      </div>
+                    </div>
+                    <Badge variant={badge.variant}>{badge.label}</Badge>
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

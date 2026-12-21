@@ -43,6 +43,7 @@ import { applyTheme, watchSystemColorScheme } from '@/lib/theme';
 import { Sidebar } from '@/components/shell/Sidebar';
 import { TitleBar } from '@/components/shell/TitleBar';
 import { CommandPalette } from '@/components/shell/CommandPalette';
+import { ShortcutsModal } from '@/components/shell/ShortcutsModal';
 import { QuitDialog } from '@/components/shell/QuitDialog';
 import { HomeView } from '@/features/home/HomeView';
 import { AssistantView } from '@/features/assistant/AssistantView';
@@ -224,6 +225,7 @@ export function MainApp() {
   const [mcpSnapshot, setMcpSnapshot] = useState<McpEcosystemSnapshot>(EMPTY_MCP_SNAPSHOT);
   const [notifications, setNotifications] = useState<DesktopNotification[]>([]);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [quitDialogOpen, setQuitDialogOpen] = useState(false);
   const isTauri = isTauriRuntime();
   const isMac = snapshot.platform.os === 'macos';
@@ -457,6 +459,26 @@ export function MainApp() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      const targetEl = event.target as HTMLElement | null;
+      const tag = targetEl?.tagName?.toLowerCase();
+      const isEditable =
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        Boolean(targetEl?.isContentEditable);
+
+      if (
+        event.key === '?' &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !isEditable
+      ) {
+        event.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+        return;
+      }
+
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) {
         return;
       }
@@ -1202,6 +1224,14 @@ export function MainApp() {
         onQuickScreenshot={() => {
           void auraIpc.quickScreenshotAnalysis('Briefly describe what is on my screen.');
         }}
+        onShowShortcuts={() => setShortcutsOpen(true)}
+      />
+
+      <ShortcutsModal
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
+        settings={settings}
+        isMac={isMac}
       />
 
       <QuitDialog

@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import {
   AlertCircle,
+  Check,
+  Copy,
   Eye,
   ImagePlus,
   Laptop,
@@ -55,6 +57,14 @@ interface UploadedImage {
   selected: boolean;
 }
 
+interface VisionHistoryEntry {
+  id: string;
+  prompt: string;
+  taskKind: VisionTaskKind;
+  response: InferenceResponse;
+  timestampMs: number;
+}
+
 export function VisionView({
   settings,
   visionSnapshot,
@@ -75,6 +85,8 @@ export function VisionView({
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<InferenceResponse | null>(null);
+  const [visionHistory, setVisionHistory] = useState<VisionHistoryEntry[]>([]);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [screenError, setScreenError] = useState<string | null>(null);
   const [capturingScreen, setCapturingScreen] = useState(false);
   const [uploads, setUploads] = useState<UploadedImage[]>([]);
@@ -161,6 +173,16 @@ export function VisionView({
         stream: true,
       });
       setAnalysisResult(resp);
+      setVisionHistory((prev) => [
+        {
+          id: `vh-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          prompt: trimmed,
+          taskKind: chosenTask,
+          response: resp,
+          timestampMs: Date.now(),
+        },
+        ...prev.slice(0, 5),
+      ]);
       onRefreshVision();
     } catch (err) {
       setAnalysisError(err instanceof Error ? err.message : String(err));
@@ -183,7 +205,7 @@ export function VisionView({
               <h2 className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--fg-primary)]">
                 Live Vision
               </h2>
-              <Badge variant="accent">Phase 4 Active</Badge>
+              <Badge variant="neutral">Multimodal</Badge>
               {anyActive && (
                 <Badge variant="success">Capture Active</Badge>
               )}
@@ -513,18 +535,97 @@ export function VisionView({
             )}
 
             {analysisResult && (
-              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 p-4 space-y-2">
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 p-4 space-y-2.5">
                 <div className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-[var(--fg-primary)]">
                   {analysisResult.text}
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--fg-tertiary)] font-mono">
-                  <span>{analysisResult.provider_id}</span>
-                  <span>{analysisResult.model}</span>
-                  <span>{analysisResult.latency_ms} ms</span>
-                  {analysisResult.usage && (
-                    <span>{analysisResult.usage.total_tokens} tok</span>
-                  )}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--fg-tertiary)] font-mono">
+                    <span>{analysisResult.provider_id}</span>
+                    <span>{analysisResult.model}</span>
+                    <span>{analysisResult.latency_ms} ms</span>
+                    {analysisResult.usage && (
+                      <span>{analysisResult.usage.total_tokens} tok</span>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                        void navigator.clipboard.writeText(analysisResult.text);
+                      }
+                      setCopiedId('current');
+                      setTimeout(() => setCopiedId((prev) => (prev === 'current' ? null : prev)), 2000);
+                    }}
+                  >
+                    {copiedId === 'current' ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-500" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        Copy Result
+                      </>
+                    )}
+                  </Button>
                 </div>
+              </div>
+            )}
+
+            {visionHistory.length > 0 && (
+              <div className="border-t border-[var(--border-hairline)] pt-3 space-y-2">
+                <div className="text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[var(--fg-tertiary)]">
+                  Recent Analyses ({visionHistory.length})
+                </div>
+                <ul className="space-y-1.5">
+                  {visionHistory.map((entry) => (
+                    <li
+                      key={entry.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/35 px-3 py-2 text-[12px]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuestion(entry.prompt);
+                          setTaskKind(entry.taskKind);
+                          setAnalysisResult(entry.response);
+                        }}
+                        className="min-w-0 flex-1 text-left cursor-pointer"
+                      >
+                        <div className="truncate font-medium text-[var(--fg-primary)]">
+                          {entry.prompt}
+                        </div>
+                        <div className="text-[10.5px] text-[var(--fg-tertiary)] font-mono">
+                          {entry.taskKind.replace(/_/g, ' ')} · {entry.response.latency_ms} ms ·{' '}
+                          {new Date(entry.timestampMs).toLocaleTimeString()}
+                        </div>
+                      </button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Copy result for ${entry.prompt}`}
+                        onClick={() => {
+                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                            void navigator.clipboard.writeText(entry.response.text);
+                          }
+                          setCopiedId(entry.id);
+                          setTimeout(() => setCopiedId((prev) => (prev === entry.id ? null : prev)), 2000);
+                        }}
+                      >
+                        {copiedId === entry.id ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-500" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </Card>

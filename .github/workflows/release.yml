@@ -146,5 +146,5 @@ jobs:
           draft: false
           prerelease: false
           generate_release_notes: true
-          body_path: docs/RELEASE_NOTES_v1.3.0.md
+          body_path: docs/RELEASE_NOTES_v1.4.0.md
           files: artifacts/*

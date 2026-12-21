@@ -3,6 +3,7 @@ import {
   Camera,
   Cpu,
   Globe,
+  Keyboard,
   MicOff,
   Moon,
   Orbit,
@@ -42,6 +43,7 @@ interface CommandPaletteProps {
   onSelectProvider: (providerId: string) => void;
   onQuickTask: (goal: string) => void;
   onQuickScreenshot: () => void;
+  onShowShortcuts?: () => void;
 }
 
 export function CommandPalette({
@@ -57,6 +59,7 @@ export function CommandPalette({
   onSelectProvider,
   onQuickTask,
   onQuickScreenshot,
+  onShowShortcuts,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -151,6 +154,19 @@ export function CommandPalette({
         icon: Sparkles,
         onSelect: close(() => onSetTheme('system')),
       },
+      ...(onShowShortcuts
+        ? [
+            {
+              id: 'action-shortcuts',
+              group: 'Actions' as const,
+              label: 'Show Keyboard Shortcuts',
+              subtitle: 'View global and in-app shortcut cheat sheet (?)',
+              keywords: 'hotkey keys help cheat sheet ?',
+              icon: Keyboard,
+              onSelect: close(onShowShortcuts),
+            },
+          ]
+        : []),
     ];
 
     const nav: PaletteItem[] = NAV_ITEMS.map((n) => ({
@@ -182,6 +198,7 @@ export function CommandPalette({
     onQuickTask,
     onSelectProvider,
     onSetTheme,
+    onShowShortcuts,
     onToggleGlobalMic,
     onToggleOrb,
     settings.providers,

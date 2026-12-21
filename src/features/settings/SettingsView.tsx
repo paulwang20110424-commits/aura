@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Bell,
+  Download,
   EyeOff,
   Keyboard,
   MicOff,
@@ -12,6 +13,7 @@ import {
   Shield,
   Sun,
   Power,
+  Upload,
 } from 'lucide-react';
 import type {
   AccentPreset,
@@ -26,6 +28,7 @@ import type {
   ThemeMode,
 } from '@/types/aura';
 import { MobileCompanionPanel } from './MobileCompanionPanel';
+import { exportSafeSettingsJson, parseSafeSettingsJson } from '@/lib/settingsBackup';
 import { cn, formatShortcutDisplay } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -131,6 +134,60 @@ export function SettingsView({
     message: string;
   } | null>(null);
   const [savingShortcuts, setSavingShortcuts] = useState(false);
+  const [backupFeedback, setBackupFeedback] = useState<{
+    kind: 'ok' | 'error';
+    message: string;
+  } | null>(null);
+
+  const handleExportSettings = () => {
+    try {
+      const json = exportSafeSettingsJson(settings);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'aura-settings-backup.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setBackupFeedback({
+        kind: 'ok',
+        message: 'Exported non-secret settings to aura-settings-backup.json.',
+      });
+    } catch (err) {
+      setBackupFeedback({
+        kind: 'error',
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
+  };
+
+  const handleImportSettingsFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = parseSafeSettingsJson(String(reader.result ?? ''));
+        onUpdateSettings(parsed);
+        setBackupFeedback({
+          kind: 'ok',
+          message: `Imported settings from ${file.name}. Re-enter API keys in Model Hub if needed.`,
+        });
+      } catch (err) {
+        setBackupFeedback({
+          kind: 'error',
+          message: err instanceof Error ? err.message : String(err),
+        });
+      }
+    };
+    reader.onerror = () => {
+      setBackupFeedback({ kind: 'error', message: 'Failed to read selected file.' });
+    };
+    reader.readAsText(file);
+  };
 
   useEffect(() => {
     setOrbShortcut(settings.shortcuts.toggle_orb);
@@ -771,6 +828,49 @@ export function SettingsView({
                 );
               })}
             </div>
+          </Card>
+
+          <Card className="p-5 space-y-4">
+            <CardHeader className="mb-1">
+              <CardTitle className="flex items-center gap-2">
+                <Download className="h-4 w-4 text-[var(--accent)]" />
+                Backup &amp; Restore (Non-Secret)
+              </CardTitle>
+              <CardDescription>
+                Export or restore preferences, shortcuts, and provider profiles as portable JSON. API keys stay strictly inside OS Keychain / Credential Manager and are never included.
+              </CardDescription>
+            </CardHeader>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button type="button" variant="secondary" size="sm" onClick={handleExportSettings}>
+                <Download className="h-3.5 w-3.5" />
+                Export Settings JSON
+              </Button>
+              <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-[12.5px] font-medium text-[var(--fg-primary)] hover:bg-[var(--bg-subtle)] transition-colors">
+                <Upload className="h-3.5 w-3.5" />
+                <span>Import Settings JSON</span>
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleImportSettingsFile}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            {backupFeedback && (
+              <p
+                role="status"
+                className={cn(
+                  'text-[12.5px]',
+                  backupFeedback.kind === 'ok'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400',
+                )}
+              >
+                {backupFeedback.message}
+              </p>
+            )}
           </Card>
         </TabsContent>
 
