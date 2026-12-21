@@ -353,15 +353,18 @@ impl CompanionGateway {
         {
             let mut inner = self.inner.lock().expect("companion inner mutex");
             if let Some(active_id) = inner.active_camera_device_id.take() {
-                if let Some(tx) = inner.clients.get(&active_id) {
+                let is_connected = if let Some(tx) = inner.clients.get(&active_id) {
                     let _ = tx.send(CompanionServerMessage::CameraCommand {
                         action: "stop_stream".to_string(),
                         allocation: None,
                     });
-                }
+                    true
+                } else {
+                    false
+                };
                 if let Some(dev) = inner.pairing.get_device_mut(&active_id) {
                     dev.camera_streaming = false;
-                    if !dev.revoked && inner.clients.contains_key(&active_id) {
+                    if !dev.revoked && is_connected {
                         dev.state = DeviceConnectionState::Connected;
                     }
                 }
