@@ -1547,7 +1547,7 @@ pub async fn quick_screenshot_analysis(
                     height: Some(frame.height),
                 }],
                 include_live_frame: false,
-                stream: false,
+                stream: Some(false),
             },
             None,
         )
