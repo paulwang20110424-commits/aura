@@ -9,13 +9,16 @@ pub fn plan_desktop_command(goal: &str) -> Vec<DesktopAction> {
     }
 
     // Compound command: "Open <app> and <follow-up task>"
-    if let Some(rest) = strip_prefix_ci(trimmed, "open ") {
+    if let Some(rest) = strip_prefix_ci(trimmed, "open ")
+        .or_else(|| strip_prefix_utf8(trimmed, "打开 "))
+        .or_else(|| strip_prefix_utf8(trimmed, "打开"))
+    {
         if let Some((app_part, task_part)) = split_once_ci(rest, " and ") {
-            let app_clean = app_part.trim();
+            let app_clean = clean_app_name(app_part);
             let task_clean = task_part.trim();
             if !app_clean.is_empty() && !task_clean.is_empty() {
                 let mut actions = vec![DesktopAction::LaunchApp {
-                    app_name: app_clean.to_string(),
+                    app_name: app_clean,
                 }];
                 actions.extend(plan_single_command(task_clean));
                 return actions;
@@ -129,7 +132,10 @@ fn plan_single_command(trimmed: &str) -> Vec<DesktopAction> {
     }
 
     // Open well-known folders or apps
-    if let Some(rest) = strip_prefix_ci(trimmed, "open ") {
+    if let Some(rest) = strip_prefix_ci(trimmed, "open ")
+        .or_else(|| strip_prefix_utf8(trimmed, "打开 "))
+        .or_else(|| strip_prefix_utf8(trimmed, "打开"))
+    {
         let target = clean_quotes(rest);
         let t_low = target.to_ascii_lowercase();
         if t_low.contains("project folder")
@@ -146,10 +152,8 @@ fn plan_single_command(trimmed: &str) -> Vec<DesktopAction> {
         if t_low.starts_with("https://") || t_low.starts_with("http://") {
             return vec![DesktopAction::BrowserOpen { url: target }];
         }
-        return vec![
-            DesktopAction::LaunchApp { app_name: target },
-            DesktopAction::ListWindows,
-        ];
+        let app_name = clean_app_name(&target);
+        return vec![DesktopAction::LaunchApp { app_name }];
     }
 
     // Detect open windows / fallback observation
@@ -178,6 +182,38 @@ fn split_once_ci<'a>(input: &'a str, needle: &str) -> Option<(&'a str, &'a str)>
     let lower = input.to_ascii_lowercase();
     let idx = lower.find(&needle.to_ascii_lowercase())?;
     Some((&input[..idx], &input[idx + needle.len()..]))
+}
+
+fn strip_prefix_utf8<'a>(input: &'a str, prefix: &str) -> Option<&'a str> {
+    input.strip_prefix(prefix)
+}
+
+fn clean_app_name(raw: &str) -> String {
+    let mut name = clean_quotes(raw);
+    for prefix in ["the ", "a ", "an ", "application ", "app "] {
+        if let Some(rest) = strip_prefix_ci(&name, prefix) {
+            name = rest.trim().to_string();
+        }
+    }
+    for suffix in [" application", " app"] {
+        let lower = name.to_ascii_lowercase();
+        if lower.ends_with(suffix) {
+            let new_len = name.len() - suffix.len();
+            name.truncate(new_len);
+            name = name.trim().to_string();
+        }
+    }
+    match name.as_str() {
+        "浏览器" => "Safari".to_string(),
+        "谷歌浏览器" => "Google Chrome".to_string(),
+        "终端" => "Terminal".to_string(),
+        "访达" => "Finder".to_string(),
+        "备忘录" => "Notes".to_string(),
+        _ => match name.to_ascii_lowercase().as_str() {
+            "safari" => "Safari".to_string(),
+            _ => name,
+        },
+    }
 }
 
 fn clean_quotes(s: &str) -> String {
@@ -231,5 +267,17 @@ mod tests {
         assert_eq!(plan.len(), 2);
         assert!(matches!(plan[0], DesktopAction::LaunchApp { .. }));
         assert!(matches!(plan[1], DesktopAction::BrowserSearch { .. }));
+    }
+
+    #[test]
+    fn plans_natural_english_and_chinese_safari_commands() {
+        for input in ["open the safari", "Open Safari app", "打开 Safari", "打开浏览器"] {
+            let plan = plan_desktop_command(input);
+            assert_eq!(plan.len(), 1, "expected single LaunchApp step for {input}");
+            assert!(
+                matches!(&plan[0], DesktopAction::LaunchApp { app_name } if app_name == "Safari"),
+                "unexpected plan for {input}: {plan:?}"
+            );
+        }
     }
 }

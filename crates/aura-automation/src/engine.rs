@@ -17,6 +17,24 @@ use tokio_util::sync::CancellationToken;
 
 pub type TaskEventCallback = Arc<dyn Fn(&TaskSnapshot) + Send + Sync>;
 
+fn spawn_async<F>(fut: F)
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        handle.spawn(fut);
+    } else {
+        std::thread::spawn(move || {
+            if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                rt.block_on(fut);
+            }
+        });
+    }
+}
+
 struct ActiveTaskControl {
     cancel: CancellationToken,
     pause_tx: watch::Sender<bool>,
@@ -146,7 +164,7 @@ impl ComputerUseEngine {
         let snapshot_ref = Arc::clone(&self.snapshot);
         let active_ref = Arc::clone(&self.active);
 
-        tokio::spawn(async move {
+        spawn_async(async move {
             run_task_loop(
                 task_id,
                 cleaned_goal,
@@ -914,5 +932,30 @@ mod tests {
         let reset = engine.reset_emergency_stop(&cb);
         assert!(!reset.emergency_stop_active);
         assert_eq!(reset.status, TaskStatus::Idle);
+    }
+
+    #[test]
+    fn start_task_does_not_panic_outside_tokio_runtime() {
+        let hub = Arc::new(ModelHub::new(Arc::new(MemoryCredentialStore::default())));
+        let vision = Arc::new(VisionEngine::new(hub));
+        let engine = ComputerUseEngine::with_driver(Arc::new(MockDriver), vision);
+        let mut settings = AuraSettings::default();
+        settings.automation.capture_verification_screenshots = false;
+        let cb: TaskEventCallback = Arc::new(|_| {});
+
+        engine
+            .start_task("open the safari".into(), settings, cb)
+            .expect("start outside tokio runtime");
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        let snap = engine.snapshot();
+        assert_eq!(snap.status, TaskStatus::Completed);
+        assert!(
+            snap.steps
+                .first()
+                .map(|s| s.description.to_ascii_lowercase().contains("safari"))
+                .unwrap_or(false),
+            "expected Safari launch step, got {:?}",
+            snap.steps
+        );
     }
 }

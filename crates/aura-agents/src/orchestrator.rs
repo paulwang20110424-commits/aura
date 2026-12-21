@@ -19,6 +19,24 @@ use tokio_util::sync::CancellationToken;
 
 pub type AgentEventCallback = Arc<dyn Fn(&AgentControlCenterSnapshot) + Send + Sync>;
 
+fn spawn_async<F>(fut: F)
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        handle.spawn(fut);
+    } else {
+        std::thread::spawn(move || {
+            if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                rt.block_on(fut);
+            }
+        });
+    }
+}
+
 struct OrchestratorInner {
     prefs: AgentPreferences,
     tasks: Vec<AgentTaskRecord>,
@@ -390,7 +408,7 @@ impl AgentOrchestrator {
         let mgr_ref = Arc::clone(&self.exec_mgr);
         let reg_ref = self.registry.clone();
 
-        tokio::spawn(async move {
+        let worker = async move {
             let _permit = tokio::select! {
                 _ = cancel.cancelled() => {
                     mgr_ref.remove(&task_id);
@@ -590,7 +608,8 @@ impl AgentOrchestrator {
             }
             on_update(&snapshot_from_inner(&inner_ref, &reg_ref));
             mgr_ref.remove(&task_id);
-        });
+        };
+        spawn_async(worker);
     }
 }
 

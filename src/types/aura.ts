@@ -709,6 +709,7 @@ export const HIGH_RISK_RULES: Array<{
 ];
 
 export const DESKTOP_COMMAND_PRESETS: Array<{ label: string; command: string }> = [
+  { label: 'Open Safari', command: 'Open Safari' },
   { label: 'Open Chrome', command: 'Open Chrome' },
   { label: 'Open Logic Pro', command: 'Open Logic Pro' },
   { label: 'Open project folder', command: 'Open my project folder' },

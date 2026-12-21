@@ -2,6 +2,16 @@
 
 All notable changes to Project AURA are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] — 2026-12-21
+
+### Fixed
+- **Crash Fix (`SIGABRT`):** Fixed `tokio::spawn` panicking outside a Tokio runtime in `start_computer_task`, `start_companion_gateway`, `submit_agent_task`, `interrupt_agent_task`, `voice_interrupt_agent`, and `recover_agent_task` (which instantly aborted release builds under `panic = "abort"`). Converted those commands to `async fn` and added safe `spawn_async()` fallback helpers in `aura-automation`, `aura-companion`, and `aura-agents`.
+- **Natural App Launching:** `aura-automation::planner` now strips leading articles (`the`, `a`, `an`) and trailing `app`/`application` suffixes, supports Chinese `打开` commands and common app aliases (e.g. `浏览器` → `Safari`, `微信` → `WeChat`), and omits the redundant `ListWindows` step after `LaunchApp`.
+- Added regression tests `start_task_does_not_panic_outside_tokio_runtime` (`aura-automation::engine`) and `plans_natural_english_and_chinese_safari_commands` (`aura-automation::planner`).
+
+### Added
+- Added **Open Safari** preset button to `DESKTOP_COMMAND_PRESETS` in Computer Control.
+
 ## [1.1.0] — 2026-12-21
 
 ### Added

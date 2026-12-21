@@ -974,7 +974,7 @@ pub async fn get_desktop_environment_status(
 }
 
 #[tauri::command]
-pub fn start_computer_task(
+pub async fn start_computer_task(
     app: AppHandle,
     state: State<'_, AppState>,
     goal: String,
@@ -1094,7 +1094,7 @@ pub fn get_companion_snapshot(state: State<'_, AppState>) -> CompanionSnapshot {
 }
 
 #[tauri::command]
-pub fn start_companion_gateway(
+pub async fn start_companion_gateway(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<CompanionSnapshot, String> {
@@ -1240,7 +1240,7 @@ pub fn get_agent_control_center(state: State<'_, AppState>) -> AgentControlCente
 }
 
 #[tauri::command]
-pub fn submit_agent_task(
+pub async fn submit_agent_task(
     app: AppHandle,
     state: State<'_, AppState>,
     goal: String,
@@ -1253,7 +1253,7 @@ pub fn submit_agent_task(
 }
 
 #[tauri::command]
-pub fn interrupt_agent_task(
+pub async fn interrupt_agent_task(
     app: AppHandle,
     state: State<'_, AppState>,
     task_id: String,
@@ -1268,7 +1268,7 @@ pub fn interrupt_agent_task(
 }
 
 #[tauri::command]
-pub fn voice_interrupt_agent(
+pub async fn voice_interrupt_agent(
     app: AppHandle,
     state: State<'_, AppState>,
     task_id: Option<String>,
@@ -1283,7 +1283,7 @@ pub fn voice_interrupt_agent(
 }
 
 #[tauri::command]
-pub fn recover_agent_task(
+pub async fn recover_agent_task(
     app: AppHandle,
     state: State<'_, AppState>,
     task_id: String,

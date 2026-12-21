@@ -21,6 +21,24 @@ use tokio_util::sync::CancellationToken;
 
 pub type CompanionEventCallback = Arc<dyn Fn(&CompanionSnapshot) + Send + Sync>;
 
+fn spawn_async<F>(fut: F)
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        handle.spawn(fut);
+    } else {
+        std::thread::spawn(move || {
+            if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                rt.block_on(fut);
+            }
+        });
+    }
+}
+
 struct GatewayInner {
     running: bool,
     listen_host: String,
@@ -137,7 +155,7 @@ impl CompanionGateway {
         let cb_ref = Arc::clone(&on_update);
         let cert_fp = self.identity.cert_sha256_hex.clone();
 
-        tokio::spawn(async move {
+        spawn_async(async move {
             let bind_addr = format!("0.0.0.0:{port}");
             let listener = match TcpListener::bind(&bind_addr).await {
                 Ok(l) => l,

@@ -11,7 +11,19 @@ use tokio::process::Command;
 pub struct MacOsDriver;
 
 fn resolve_macos_app_name(raw: &str) -> String {
-    let trimmed = raw.trim();
+    let mut trimmed = raw.trim().to_string();
+    for prefix in ["the ", "a ", "an "] {
+        if trimmed.len() > prefix.len()
+            && trimmed.is_char_boundary(prefix.len())
+            && trimmed[..prefix.len()].eq_ignore_ascii_case(prefix)
+        {
+            trimmed = trimmed[prefix.len()..].trim().to_string();
+        }
+    }
+    if trimmed.len() > 4 && trimmed.to_ascii_lowercase().ends_with(" app") {
+        trimmed.truncate(trimmed.len() - 4);
+        trimmed = trimmed.trim().to_string();
+    }
     let lower = trimmed.to_ascii_lowercase();
     match lower.as_str() {
         "chrome" | "google chrome" => "Google Chrome".to_string(),
@@ -23,11 +35,16 @@ fn resolve_macos_app_name(raw: &str) -> String {
             }
         }
         "vscode" | "vs code" | "code" => "Visual Studio Code".to_string(),
-        "finder" => "Finder".to_string(),
-        "safari" => "Safari".to_string(),
-        "terminal" => "Terminal".to_string(),
-        "notes" => "Notes".to_string(),
-        _ => trimmed.to_string(),
+        "finder" | "访达" => "Finder".to_string(),
+        "safari" | "浏览器" => "Safari".to_string(),
+        "edge" | "microsoft edge" => "Microsoft Edge".to_string(),
+        "arc" => "Arc".to_string(),
+        "wechat" | "微信" => "WeChat".to_string(),
+        "music" => "Music".to_string(),
+        "messages" => "Messages".to_string(),
+        "terminal" | "终端" => "Terminal".to_string(),
+        "notes" | "备忘录" => "Notes".to_string(),
+        _ => trimmed,
     }
 }
 
