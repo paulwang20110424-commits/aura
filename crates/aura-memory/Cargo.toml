@@ -1,0 +1,17 @@
+[package]
+name = "aura-memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Persistent local-first personal memory engine for Project AURA: SQLite WAL + FTS5 keyword search, local semantic retrieval, duplicate detection, summarization, migrations, export/import, and secret/media privacy guards."
+
+[dependencies]
+aura-core = { path = "../aura-core" }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+thiserror.workspace = true
+tracing.workspace = true

@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+.pnp/
+
+# Build outputs
+dist/
+dist-ssr/
+target/
+src-tauri/target/
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+*.msi
+*.exe
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# Local settings & secrets
+.env
+.env.local
+settings.json
+settings.corrupt.json
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea/

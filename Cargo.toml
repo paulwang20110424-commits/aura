@@ -1,0 +1,36 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/aura-core",
+    "crates/aura-providers",
+    "crates/aura-audio",
+    "crates/aura-vision",
+    "crates/aura-automation",
+    "crates/aura-companion",
+    "crates/aura-agents",
+    "crates/aura-memory",
+    "crates/aura-mcp",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Project AURA Contributors"]
+repository = "https://github.com/paulwang20110424-commits/aura"
+rust-version = "1.78"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+opt-level = "s"
+panic = "abort"
+strip = "symbols"

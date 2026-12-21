@@ -1,0 +1,21 @@
+[package]
+name = "aura-providers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Universal AI provider adapters, capability registry, SSRF defenses, OS keychain storage, and model router for Project AURA."
+
+[dependencies]
+aura-core = { path = "../aura-core" }
+async-trait = "0.1"
+futures-util = "0.3"
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { version = "1", features = ["rt", "time", "net", "sync"] }
+tracing.workspace = true
+url = "2"

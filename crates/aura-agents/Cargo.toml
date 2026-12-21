@@ -1,0 +1,21 @@
+[package]
+name = "aura-agents"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Autonomous Agent Engine for Project AURA: central orchestrator, task planner, tool registry, specialized agents, context manager, result verifier, parallel execution manager, and voice interruption recovery."
+
+[dependencies]
+aura-core = { path = "../aura-core" }
+aura-providers = { path = "../aura-providers" }
+aura-vision = { path = "../aura-vision" }
+aura-automation = { path = "../aura-automation" }
+async-trait = "0.1"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time"] }
+tokio-util = "0.7"

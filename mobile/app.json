@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "AURA Companion",
+    "slug": "aura-companion",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.aura.companion",
+      "infoPlist": {
+        "NSCameraUsageDescription": "AURA Companion uses the camera to scan Desktop QR pairing codes and share authorized images or video frames with your paired AURA Desktop.",
+        "NSMicrophoneUsageDescription": "AURA Companion uses the microphone to send voice commands to your paired AURA Desktop when you initiate recording.",
+        "NSLocalNetworkUsageDescription": "AURA Companion connects securely over local Wi-Fi (TLS WebSocket) to your paired AURA Desktop."
+      }
+    },
+    "android": {
+      "package": "app.aura.companion",
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "INTERNET",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow AURA Companion to scan pairing QR codes and stream authorized frames to AURA Desktop."
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Allow AURA Companion to send voice commands to AURA Desktop."
+        }
+      ],
+      "expo-secure-store",
+      "expo-notifications"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>AURA uses the microphone for real-time voice conversations and local voice activity detection.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>AURA uses the camera when you enable live visual understanding.</string>
+  <key>NSScreenCaptureUsageDescription</key>
+  <string>AURA captures screen context only when you explicitly request desktop awareness or visual assistance.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>AURA uses Apple Events only for user-approved desktop automation workflows.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>AURA uses the local network only when you connect to local AI models or pair the AURA Mobile Companion app.</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.productivity</string>
+  <key>NSPrincipalClass</key>
+  <string>NSApplication</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+</dict>
+</plist>

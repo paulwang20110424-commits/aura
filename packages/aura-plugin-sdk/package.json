@@ -1,0 +1,9 @@
+{
+  "name": "@aura-assistant/plugin-sdk",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./index.mjs",
+  "types": "./index.d.ts",
+  "license": "MIT OR Apache-2.0",
+  "description": "Zero-dependency Node ESM SDK for building Model Context Protocol (MCP) stdio plugins for Project AURA."
+}

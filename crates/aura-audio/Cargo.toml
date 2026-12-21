@@ -1,0 +1,24 @@
+[package]
+name = "aura-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Real-time full-duplex voice engine with native cpal I/O, adaptive VAD, true barge-in interruption, and STT->LLM->TTS / Realtime S2S pipelines for Project AURA."
+
+[dependencies]
+aura-core = { path = "../aura-core" }
+aura-providers = { path = "../aura-providers" }
+base64 = "0.22"
+cpal = "0.15"
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "stream", "rustls-tls"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time", "macros"] }
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+tokio-util = "0.7"
+tracing.workspace = true
+url = "2"

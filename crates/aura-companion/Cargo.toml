@@ -1,0 +1,30 @@
+[package]
+name = "aura-companion"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Secure TLS WebSocket mobile companion gateway, QR pairing, SHA-256 session authentication, adaptive bandwidth control, and camera/voice/task routing for Project AURA."
+
+[dependencies]
+aura-core = { path = "../aura-core" }
+aura-vision = { path = "../aura-vision" }
+aura-automation = { path = "../aura-automation" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "sync", "time", "io-util"] }
+tokio-util = "0.7"
+tokio-tungstenite = "0.24"
+futures-util = "0.3"
+tokio-rustls = "0.26"
+rustls = "0.23"
+rustls-pemfile = "2"
+rcgen = "0.13"
+sha2 = "0.10"
+subtle = "2"
+getrandom = "0.2"
+base64 = "0.22"
+url = "2"

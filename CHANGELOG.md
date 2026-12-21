@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to Project AURA are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased] — Phase 11 (Always-Available Desktop Assistant)
+
+### Added
+- `aura-core` schema v10 (`presence.rs`): `OrbSize`, `OrbPositionPreset`, `DesktopNotification`, `NotificationPreferences`, `validate_shortcut_bindings()`, `main_always_on_top`, `global_mic_disabled`, `background_voice_enabled`, and 3 new global shortcuts (`quick_voice`, `quick_screenshot`, `toggle_mic`).
+- Hardware microphone kill switch in `VoiceEngine::set_global_mic_disabled()` immediately dropping `cpal` streams and blocking new sessions, plus low-power wake-word standby RMS pre-gate (`< 0.0015`).
+- Upgraded `OrbApp.tsx` with size scaling, `MIC`/`OFF` hardware badges, Quick Voice, Global Mic Kill Switch, Quick Screenshot Analysis, inline Quick Task launcher, and persistent notification toasts.
+- Upgraded `TitleBar.tsx` with always-visible Mic Live/Disabled pill, persistent Notification Center popover, and Hide Assistant control.
+- Debounced (`>= 4px`) orb drag coordinate persistence and `apply_orb_layout()` corner/size/clamp handling in `src-tauri/src/windows.rs`.
+- Expanded system tray menu with Quick Voice, Quick Screenshot, Disable Microphone Globally, and Hide Assistant.
+- Test suite `src/__tests__/desktop-presence.test.tsx`.
+
+## [1.0.0] — 2026-12-21 (Release Candidate — Pending Native Clean-Machine QA)
+
+> **Status Notice:** Version `1.0.0` prepares all packaging manifests, entitlements, CI/CD release workflows, security hardening, performance optimizations, and open-source documentation. Native `.dmg`, `.msi`, `.exe`, `.AppImage`, `.deb`, and `.rpm` binaries have **not** yet been compiled or validated on clean target machines from the current development host due to broken Xcode Command Line Tools and an incomplete offline Cargo cache.
+
+### Added — Phase 10 (Production Desktop Release)
+- macOS Hardened Runtime entitlements (`src-tauri/Entitlements.plist`), DMG window layout, `NSLocalNetworkUsageDescription`, and `LSApplicationCategoryType`.
+- Windows `wix` and polished `nsis` installer configuration with `currentUser` install mode and application icon.
+- Linux `.rpm` bundle target alongside `.AppImage` and `.deb`, including `libasound2` / `alsa-lib` audio runtime dependencies.
+- Least-privilege Tauri capability split (`main-privileged.json` strictly scoped to `main`, removing `global-shortcut:*` and `autostart:*` from `orb`).
+- Strengthened WebView Content Security Policy (`object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, restricted `connect-src`).
+- Release compiler optimization profile (`lto = "thin"`, `opt-level = "s"`, `codegen-units = 1`, `panic = "abort"`, `strip = "symbols"`).
+- Unified idempotent `AppState::shutdown_all()` invoked on quit command, tray quit, macOS menu quit, and `RunEvent::Exit`.
+- SQLite runtime/memory pragmas (`busy_timeout = 5000`, `synchronous = NORMAL`, `temp_store = MEMORY`, `cache_size = -8000`), Unix `0600` file permissions on `settings.json` and `memory.sqlite3`, and `PRAGMA wal_checkpoint(TRUNCATE)` on exit.
+- Route-level `React.lazy` code splitting for all 10 secondary views plus Rollup manual vendor chunk splitting (`vendor-react`, `vendor-radix`, `vendor-icons`, `vendor-qrcode`).
+- Idle timer cleanup for expired Mobile Companion QR pairing countdowns.
+- Automated tag-driven GitHub Actions release workflow (`.github/workflows/release.yml`) with SHA-256 checksums (`SHA256SUMS.txt`).
+- Complete open-source release docs: `SECURITY.md`, `docs/SECURITY_AUDIT.md`, `docs/DEVELOPER_GUIDE.md`, `docs/API_REFERENCE.md`, `docs/RELEASE_NOTES_v1.0.0.md`, and `docs/RELEASE_VALIDATION_CHECKLIST.md`.
+- Release & security verification suite (`src/__tests__/release-security.test.ts`).
+
+### Prior Phases Included in 1.0.0
+- **Phase 9 — MCP & Plugin Ecosystem:** `crates/aura-mcp`, stdio & Streamable HTTP transports, `PluginRegistry`, schema/argument validation, permission gates, approval prompts, `@aura-assistant/plugin-sdk`, example Calendar & DevTools plugins.
+- **Phase 8 — Persistent Memory System:** `crates/aura-memory` (SQLite WAL + FTS5 + local embeddings, privacy guard, dedup, summarization, export/import).
+- **Phase 7 — Autonomous Agent Engine:** `crates/aura-agents` (orchestrator, planner, specialized agents, tool registry, voice interruption, task recovery).
+- **Phase 6 — Mobile Companion:** `crates/aura-companion` (`wss://` TLS gateway, ECDSA P-256 QR pinning, adaptive camera streaming) and `mobile/` React Native (Expo) companion app.
+- **Phase 5 — Native Computer Use Engine:** `crates/aura-automation` (OS adapters, Playwright worker, OBSERVE→PLAN→ACT→VERIFY loop, approvals, emergency stop).
+- **Phase 4 — Live Vision Engine:** `crates/aura-vision` (camera/screen capture, adaptive frame sampling, OCR & VQA, visible privacy indicators).
+- **Phase 3 — Live Voice Engine:** `crates/aura-audio` (continuous listening, VAD, streaming STT/LLM/TTS, generation-ID barge-in interruption).
+- **Phase 2 — Model Hub:** `crates/aura-providers` (multi-provider adapter hub, 7 model categories, OS Keychain storage, SSRF protection, usage tracking).
+- **Phase 1 — Native Desktop Foundation:** Tauri 2 + Rust + React 19 shell, floating orb window, system tray/menu bar, global shortcuts, autostart, atomic settings, Apple-inspired UI across 11 sections.

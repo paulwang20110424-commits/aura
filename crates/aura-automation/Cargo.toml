@@ -1,0 +1,21 @@
+[package]
+name = "aura-automation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Cross-platform native computer use engine, OS drivers, Playwright browser adapter, safety gates, and OBSERVE->PLAN->ACT->VERIFY->CONTINUE execution loop for Project AURA."
+
+[dependencies]
+aura-core = { path = "../aura-core" }
+aura-providers = { path = "../aura-providers" }
+aura-vision = { path = "../aura-vision" }
+async-trait = "0.1"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "process", "sync", "time", "io-util"] }
+tokio-util = "0.7"
+url = "2"

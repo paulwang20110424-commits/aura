@@ -1,0 +1,28 @@
+{
+  "servers": [
+    {
+      "id": "calendar-local",
+      "name": "Calendar Example (stdio)",
+      "transport": "stdio",
+      "command": "node",
+      "args": ["examples/plugins/calendar-mcp-plugin/index.mjs"],
+      "env_allowlist": [],
+      "auth_kind": "none",
+      "enabled": true,
+      "timeout_ms": 30000,
+      "allow_private_lan": false,
+      "disabled_tools": []
+    },
+    {
+      "id": "remote-docs-http",
+      "name": "Remote Docs MCP (Streamable HTTP)",
+      "transport": "streamable_http",
+      "url": "https://mcp.example.com/v1",
+      "auth_kind": "bearer_token",
+      "enabled": false,
+      "timeout_ms": 30000,
+      "allow_private_lan": false,
+      "disabled_tools": []
+    }
+  ]
+}

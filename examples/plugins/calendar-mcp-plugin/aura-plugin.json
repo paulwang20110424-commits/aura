@@ -1,0 +1,36 @@
+{
+  "id": "calendar-mcp-plugin",
+  "name": "Calendar MCP Plugin",
+  "version": "0.1.0",
+  "description": "Read upcoming calendar events and create events with explicit user approval.",
+  "author": "Project AURA Examples",
+  "category": "calendar",
+  "permissions": ["calendar_read", "calendar_write"],
+  "entry_command": "node",
+  "entry_args": ["examples/plugins/calendar-mcp-plugin/index.mjs"],
+  "tools": [
+    {
+      "name": "list_upcoming_events",
+      "description": "List upcoming calendar events (read-only).",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": { "type": "integer" }
+        }
+      }
+    },
+    {
+      "name": "create_calendar_event",
+      "description": "Create a new calendar event (sensitive write action).",
+      "sensitive": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "start_iso": { "type": "string" }
+        },
+        "required": ["title", "start_iso"]
+      }
+    }
+  ]
+}

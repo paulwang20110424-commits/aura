@@ -1,0 +1,37 @@
+[package]
+name = "aura-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "AURA native desktop AI operating assistant shell powered by Tauri 2 and Rust."
+
+[lib]
+name = "aura_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+aura-core = { path = "../crates/aura-core" }
+aura-providers = { path = "../crates/aura-providers" }
+aura-audio = { path = "../crates/aura-audio" }
+aura-vision = { path = "../crates/aura-vision" }
+aura-automation = { path = "../crates/aura-automation" }
+aura-companion = { path = "../crates/aura-companion" }
+aura-agents = { path = "../crates/aura-agents" }
+aura-memory = { path = "../crates/aura-memory" }
+aura-mcp = { path = "../crates/aura-mcp" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+tauri = { version = "2", features = ["macos-private-api"] }

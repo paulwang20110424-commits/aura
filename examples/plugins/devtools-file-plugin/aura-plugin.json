@@ -1,0 +1,24 @@
+{
+  "id": "devtools-file-plugin",
+  "name": "DevTools & File Inspector",
+  "version": "0.1.0",
+  "description": "Read-only repository and directory inspection plugin for developer workflows.",
+  "author": "Project AURA Examples",
+  "category": "developer_tools",
+  "permissions": ["read_files"],
+  "entry_command": "node",
+  "entry_args": ["examples/plugins/devtools-file-plugin/index.mjs"],
+  "tools": [
+    {
+      "name": "inspect_repo_stats",
+      "description": "Count top-level files and directories in a target folder.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "target_dir": { "type": "string" }
+        },
+        "required": ["target_dir"]
+      }
+    }
+  ]
+}
