@@ -775,8 +775,8 @@ pub fn get_task_snapshot(state: State<'_, AppState>) -> TaskSnapshot {
 #[tauri::command]
 pub async fn get_desktop_environment_status(
     state: State<'_, AppState>,
-) -> DesktopEnvironmentStatus {
-    state.computer_use().environment_status().await
+) -> Result<DesktopEnvironmentStatus, String> {
+    Ok(state.computer_use().environment_status().await)
 }
 
 #[tauri::command]
@@ -1330,10 +1330,10 @@ pub async fn disconnect_mcp_server(
     app: AppHandle,
     state: State<'_, AppState>,
     server_id: String,
-) -> McpEcosystemSnapshot {
+) -> Result<McpEcosystemSnapshot, String> {
     let cb = mcp_event_cb(&app);
     state.mcp_ecosystem().disconnect_server(&server_id, &cb).await;
-    state.mcp_ecosystem().snapshot()
+    Ok(state.mcp_ecosystem().snapshot())
 }
 
 #[tauri::command]
@@ -1547,6 +1547,7 @@ pub async fn quick_screenshot_analysis(
                     height: Some(frame.height),
                 }],
                 include_live_frame: false,
+                stream: false,
             },
             None,
         )

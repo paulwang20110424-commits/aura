@@ -9,7 +9,7 @@ pub mod windows;
 use aura_core::SettingsStore;
 use state::AppState;
 use std::sync::atomic::Ordering;
-use tauri::{Manager, RunEvent, WindowEvent};
+use tauri::{Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
 pub const EVENT_SETTINGS_CHANGED: &str = "aura://settings-changed";
