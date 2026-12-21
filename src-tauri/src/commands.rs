@@ -394,21 +394,14 @@ fn promote_connected_provider_if_needed(
                         .get(&cat)
                         .map(|r| (r.fallback_provider_id.clone(), r.fallback_model.clone()))
                         .unwrap_or((None, None));
+                    let clear_fb = fb_id.as_deref() == Some(connected_id);
                     settings.model_routing.routes.insert(
                         cat,
                         CategoryRoute {
                             provider_id: connected_id.to_string(),
                             model: target_model,
-                            fallback_provider_id: if fb_id.as_deref() == Some(connected_id) {
-                                None
-                            } else {
-                                fb_id
-                            },
-                            fallback_model: if fb_id.as_deref() == Some(connected_id) {
-                                None
-                            } else {
-                                fb_model
-                            },
+                            fallback_provider_id: if clear_fb { None } else { fb_id },
+                            fallback_model: if clear_fb { None } else { fb_model },
                         },
                     );
                     changed = true;
