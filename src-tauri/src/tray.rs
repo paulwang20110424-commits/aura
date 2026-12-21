@@ -51,7 +51,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let icon_bytes = include_bytes!("../icons/tray-icon.png");
     let icon = Image::from_bytes(icon_bytes)?;
 
-    let mut builder = TrayIconBuilder::with_id(TRAY_ID)
+    let builder = TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)
         .tooltip("AURA — Desktop AI Assistant")
         .menu(&menu)

@@ -151,7 +151,12 @@ pub fn build_tls_acceptor(identity: &TlsIdentity) -> Result<TlsAcceptor, Compani
         .map_err(|e| CompanionError::Tls(format!("Failed to parse key PEM: {e}")))?
         .ok_or_else(|| CompanionError::Tls("No private key found in PEM.".to_string()))?;
 
-    let config = ServerConfig::builder()
+    let provider = tokio_rustls::rustls::crypto::CryptoProvider::get_default()
+        .cloned()
+        .unwrap_or_else(|| Arc::new(tokio_rustls::rustls::crypto::ring::default_provider()));
+    let config = ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| CompanionError::Tls(format!("Invalid rustls protocol versions: {e}")))?
         .with_no_client_auth()
         .with_single_cert(certs, key)
         .map_err(|e| CompanionError::Tls(format!("Invalid rustls server config: {e}")))?;

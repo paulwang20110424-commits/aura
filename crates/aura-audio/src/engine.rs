@@ -175,6 +175,9 @@ impl VoiceEngine {
             voice_prefs.barge_in_min_speech_ms,
             voice_prefs.silence_end_ms,
         );
+        let mut last_ui_emit = Instant::now()
+            .checked_sub(std::time::Duration::from_millis(100))
+            .unwrap_or_else(Instant::now);
 
         let (input_handle, dev_name, _in_rate) = start_input_stream(
             voice_prefs.input_device_id.as_deref(),
@@ -262,6 +265,35 @@ impl VoiceEngine {
                             transcripts: st.transcripts.clone(),
                         }
                     };
+                    last_ui_emit = Instant::now();
+                    on_snap_cb(snapshot);
+                } else if last_ui_emit.elapsed() >= std::time::Duration::from_millis(65) {
+                    let snapshot = {
+                        let st = inner_ref.lock().expect("voice inner mutex");
+                        if !st.active {
+                            return;
+                        }
+                        VoiceSnapshot {
+                            state: st.state,
+                            active: st.active,
+                            muted: st.muted,
+                            mic_globally_disabled: mic_disabled_ref.load(Ordering::SeqCst),
+                            background_standby: st.background_standby,
+                            push_to_talk_active: st.push_to_talk_active,
+                            pipeline_active: st.pipeline_active,
+                            active_generation_id: gate_ref.current_id(),
+                            input_level: st.input_level,
+                            output_level: st.output_level,
+                            noise_floor: st.noise_floor,
+                            waveform: st.waveform.clone(),
+                            selected_device_name: st.selected_device_name.clone(),
+                            reconnect_attempt: st.reconnect_attempt,
+                            last_error: st.last_error.clone(),
+                            latency: st.latency.clone(),
+                            transcripts: st.transcripts.clone(),
+                        }
+                    };
+                    last_ui_emit = Instant::now();
                     on_snap_cb(snapshot);
                 }
             },

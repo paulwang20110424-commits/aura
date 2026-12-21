@@ -1,6 +1,6 @@
 {
   "name": "aura-mobile-companion",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "description": "Native React Native (Expo) companion app for Project AURA Desktop — camera sharing, voice input, secure QR pairing, and remote task notifications.",
   "main": "expo/AppEntry.js",

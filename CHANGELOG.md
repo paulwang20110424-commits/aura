@@ -2,6 +2,17 @@
 
 All notable changes to Project AURA are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] — 2026-12-21
+
+### Added
+- **Assistant Studio Pro:** Persistent multi-session chat store (`src/lib/chatStore.ts`), zero-dependency XSS-safe `MarkdownMessage` renderer with code copy buttons (`src/components/ui/MarkdownMessage.tsx`), live streaming reasoning panels, **Stop** button, **Copy** / **Save to Memory** / **Retry** message actions, direct image attachment + clipboard paste, auto-scroll, and starter prompt chips.
+- **ErrorBoundary:** Added `src/components/shell/ErrorBoundary.tsx` wrapping both `MainApp` and `OrbApp`.
+- Added test suite `src/__tests__/assistant-studio.test.tsx`.
+
+### Fixed
+- **Live Voice Waveform:** `crates/aura-audio/src/engine.rs` now emits throttled (~15 Hz) snapshots during active listening so the live waveform and input level meter animate in real time (previously emitted only on barge-in).
+- **Rust Compiler Warnings:** Cleaned unused `mut` in `src-tauri/src/tray.rs`, unused `tracing` in `crates/aura-memory/Cargo.toml`, and deprecated `ServerConfig::builder()` in `crates/aura-companion/src/tls.rs`.
+
 ## [1.1.1] — 2026-12-21
 
 ### Fixed
