@@ -35,6 +35,6 @@ cargo test --workspace
 echo "==> Building Tauri 2 Linux bundle (AppImage + deb + rpm)..."
 npx tauri build --target "$TARGET"
 
-BUNDLE_DIR="src-tauri/target/$TARGET/release/bundle"
+BUNDLE_DIR="target/$TARGET/release/bundle"
 echo "==> Done! Built bundles in $BUNDLE_DIR:"
 find "$BUNDLE_DIR" -maxdepth 2 \( -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" \) -exec sha256sum {} + 2>/dev/null || true

@@ -9,15 +9,19 @@
   </p>
 
   <p>
-    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest">
+    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_x64-setup.exe">
       <img src="https://img.shields.io/badge/下载-WINDOWS-1f2937?style=for-the-badge&logo=windows11&logoColor=white" alt="下载 Windows" />
     </a>
     &nbsp;
-    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest">
-      <img src="https://img.shields.io/badge/下载-MACOS-1f2937?style=for-the-badge&logo=apple&logoColor=white" alt="下载 macOS" />
+    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_aarch64.dmg">
+      <img src="https://img.shields.io/badge/下载-MACOS%20(ARM64)-1f2937?style=for-the-badge&logo=apple&logoColor=white" alt="下载 macOS Apple Silicon" />
     </a>
     &nbsp;
-    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest">
+    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_x64.dmg">
+      <img src="https://img.shields.io/badge/下载-MACOS%20(INTEL)-1f2937?style=for-the-badge&logo=apple&logoColor=white" alt="下载 macOS Intel" />
+    </a>
+    &nbsp;
+    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_amd64.AppImage">
       <img src="https://img.shields.io/badge/下载-LINUX-1f2937?style=for-the-badge&logo=linux&logoColor=white" alt="下载 Linux" />
     </a>
   </p>
@@ -42,14 +46,17 @@
 
 ## 下载与安装
 
-前往 **[GitHub Releases](https://github.com/paulwang20110424-commits/aura/releases/latest)** 下载对应系统安装包（由 GitHub Actions [release.yml](./.github/workflows/release.yml) 在每次发布 `v*` 标签时自动构建）：
+点击下方链接直接下载对应系统安装包，或前往 **[GitHub Releases](https://github.com/paulwang20110424-commits/aura/releases/latest)** 查看全部资产（校验文件 [SHA256SUMS.txt](https://github.com/paulwang20110424-commits/aura/releases/latest/download/SHA256SUMS.txt)）：
 
-| 平台 | 架构 | 安装包格式 | 下载链接 |
+| 平台 | 架构 | 安装包格式 | 直接下载 |
 | ---- | ---- | ---------- | -------- |
-| **macOS 12.3+** | Apple Silicon (`arm64`) | `.dmg` / `.app` | [前往 Releases 下载](https://github.com/paulwang20110424-commits/aura/releases/latest) |
-| **macOS 12.3+** | Intel (`x86_64`) | `.dmg` / `.app` | [前往 Releases 下载](https://github.com/paulwang20110424-commits/aura/releases/latest) |
-| **Windows 10/11** | `x64` | NSIS `.exe` / WiX `.msi` | [前往 Releases 下载](https://github.com/paulwang20110424-commits/aura/releases/latest) |
-| **Linux** | `x64` | `.AppImage` / `.deb` / `.rpm` | [前往 Releases 下载](https://github.com/paulwang20110424-commits/aura/releases/latest) |
+| **macOS 12.3+** | Apple Silicon (`arm64`) | `.dmg` | [AURA_1.0.0_aarch64.dmg](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_aarch64.dmg) |
+| **macOS 12.3+** | Intel (`x86_64`) | `.dmg` | [AURA_1.0.0_x64.dmg](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_x64.dmg) |
+| **Windows 10/11** | `x64` | NSIS `.exe` | [AURA_1.0.0_x64-setup.exe](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_x64-setup.exe) |
+| **Windows 10/11** | `x64` | WiX `.msi` | [AURA_1.0.0_x64_en-US.msi](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_x64_en-US.msi) |
+| **Linux** | `x64` | `.AppImage` | [AURA_1.0.0_amd64.AppImage](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_amd64.AppImage) |
+| **Linux (Debian/Ubuntu)** | `x64` | `.deb` | [AURA_1.0.0_amd64.deb](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_amd64.deb) |
+| **Linux (Fedora/RHEL)** | `x64` | `.rpm` | [AURA-1.0.0-1.x86_64.rpm](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA-1.0.0-1.x86_64.rpm) |
 
 > **原生桌面软件，非网页：** AURA 基于 **Tauri 2 + Rust + React 19 + TypeScript + Vite + Tailwind CSS + shadcn/ui** 构建，安装后直接作为独立桌面应用启动，无需浏览器或开发服务器。
 

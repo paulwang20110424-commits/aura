@@ -32,7 +32,7 @@ Write-Host "==> Building Tauri 2 Windows bundle (MSI + NSIS)..."
 npx tauri build --target x86_64-pc-windows-msvc
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$BundleDir = "src-tauri\target\x86_64-pc-windows-msvc\release\bundle"
+$BundleDir = "target\x86_64-pc-windows-msvc\release\bundle"
 Write-Host "==> Done! Check $BundleDir"
 Get-ChildItem -Path "$BundleDir\msi\*.msi","$BundleDir\nsis\*.exe" -ErrorAction SilentlyContinue | ForEach-Object {
     $hash = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower()

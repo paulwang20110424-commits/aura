@@ -41,7 +41,7 @@ cargo test --workspace
 echo "==> Building Tauri 2 macOS bundle (.app + .dmg) for $TARGET..."
 npx tauri build --target "$TARGET"
 
-BUNDLE_DIR="src-tauri/target/$TARGET/release/bundle"
+BUNDLE_DIR="target/$TARGET/release/bundle"
 echo "==> Done! Built bundles in $BUNDLE_DIR:"
 if [ -d "$BUNDLE_DIR/dmg" ]; then
   shasum -a 256 "$BUNDLE_DIR"/dmg/*.dmg
