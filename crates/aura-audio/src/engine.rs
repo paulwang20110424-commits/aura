@@ -2,6 +2,7 @@ use crate::devices::{list_input_devices, start_input_stream, start_output_stream
 use crate::dsp::{
     compute_rms, compute_waveform_bars, linear_resample, AdaptiveVad, HighPassFilter, VadEvent,
 };
+use crate::pipelines::stt_llm_tts::run_stt_llm_tts_turn;
 use crate::playback::PlaybackBuffer;
 use crate::state::{
     now_unix_ms, AudioDeviceInfo, GenerationGate, LatencyMetrics, VoiceError, VoiceSnapshot,
@@ -12,7 +13,52 @@ use aura_providers::{ChatMessage, MessageRole, ModelHub};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
+
+fn spawn_async<F>(fut: F)
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        handle.spawn(fut);
+    } else {
+        std::thread::spawn(move || {
+            if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                rt.block_on(fut);
+            }
+        });
+    }
+}
+
+fn snapshot_locked(
+    st: &VoiceEngineInner,
+    mic_disabled: bool,
+    gen_id: u64,
+) -> VoiceSnapshot {
+    VoiceSnapshot {
+        state: st.state,
+        active: st.active,
+        muted: st.muted,
+        mic_globally_disabled: mic_disabled,
+        background_standby: st.background_standby,
+        push_to_talk_active: st.push_to_talk_active,
+        pipeline_active: st.pipeline_active,
+        active_generation_id: gen_id,
+        input_level: st.input_level,
+        output_level: st.output_level,
+        noise_floor: st.noise_floor,
+        waveform: st.waveform.clone(),
+        selected_device_name: st.selected_device_name.clone(),
+        reconnect_attempt: st.reconnect_attempt,
+        last_error: st.last_error.clone(),
+        latency: st.latency.clone(),
+        transcripts: st.transcripts.clone(),
+    }
+}
 
 struct VoiceEngineInner {
     state: VoiceState,
@@ -179,6 +225,11 @@ impl VoiceEngine {
             .checked_sub(std::time::Duration::from_millis(100))
             .unwrap_or_else(Instant::now);
 
+        let (turn_tx, mut turn_rx) = mpsc::channel::<Vec<f32>>(4);
+        let mut speech_buf: Vec<f32> = Vec::new();
+        const MAX_UTTERANCE_SAMPLES: usize = 16_000 * 30;
+        const MIN_UTTERANCE_SAMPLES: usize = 16_000 / 5;
+
         let (input_handle, dev_name, _in_rate) = start_input_stream(
             voice_prefs.input_device_id.as_deref(),
             move |mono, sample_rate| {
@@ -217,12 +268,33 @@ impl VoiceEngine {
                     st.output_level = speaker_rms;
 
                     if st.muted || (is_ptt && !st.push_to_talk_active) {
+                        speech_buf.clear();
                         (st.muted, st.push_to_talk_active, false)
                     } else {
                         let ev = vad.process_frame(&resampled, frame_ms, speaker_rms);
                         let barge = ev == VadEvent::BargeInDetected;
-                        if ev == VadEvent::SpeechStart && st.state == VoiceState::Idle {
-                            st.state = VoiceState::Listening;
+                        match ev {
+                            VadEvent::SpeechStart | VadEvent::BargeInDetected => {
+                                speech_buf.clear();
+                                speech_buf.extend_from_slice(&resampled);
+                                if st.state == VoiceState::Idle {
+                                    st.state = VoiceState::Listening;
+                                }
+                            }
+                            VadEvent::SpeechFrame => {
+                                if speech_buf.len() < MAX_UTTERANCE_SAMPLES {
+                                    speech_buf.extend_from_slice(&resampled);
+                                }
+                            }
+                            VadEvent::SpeechEnd => {
+                                if speech_buf.len() >= MIN_UTTERANCE_SAMPLES {
+                                    let utterance = std::mem::take(&mut speech_buf);
+                                    let _ = turn_tx.try_send(utterance);
+                                } else {
+                                    speech_buf.clear();
+                                }
+                            }
+                            VadEvent::Silence => {}
                         }
                         (false, st.push_to_talk_active, barge)
                     }
@@ -310,8 +382,151 @@ impl VoiceEngine {
             inner.last_error = None;
             inner.input_stream = Some(input_handle);
             inner.output_stream = Some(output_handle);
-            inner.session_cancel = Some(session_cancel);
+            inner.session_cancel = Some(session_cancel.clone());
         }
+
+        // Dispatch detected speech utterances asynchronously through the STT -> LLM -> TTS pipeline.
+        let hub_turn = Arc::clone(&self.model_hub);
+        let playback_turn = Arc::clone(&self.playback);
+        let gate_turn = Arc::clone(&self.gate);
+        let inner_turn = Arc::clone(&self.inner);
+        let mic_turn = Arc::clone(&self.mic_globally_disabled);
+        let on_snap_turn = Arc::clone(&on_snapshot);
+        let settings_turn = settings.clone();
+
+        spawn_async(async move {
+            loop {
+                let maybe_audio = tokio::select! {
+                    _ = session_cancel.cancelled() => break,
+                    item = turn_rx.recv() => item,
+                };
+                let Some(audio) = maybe_audio else {
+                    break;
+                };
+                if mic_turn.load(Ordering::SeqCst) {
+                    continue;
+                }
+
+                let (gen_id, turn_cancel) = gate_turn.begin_generation();
+                playback_turn.flush_and_advance(gen_id);
+
+                let (history, proc_snap) = {
+                    let mut st = inner_turn.lock().expect("voice inner mutex");
+                    if !st.active {
+                        break;
+                    }
+                    st.state = VoiceState::Processing;
+                    st.last_error = None;
+                    let snap = snapshot_locked(&st, mic_turn.load(Ordering::SeqCst), gen_id);
+                    (st.history.clone(), snap)
+                };
+                on_snap_turn(proc_snap);
+
+                let inner_speak = Arc::clone(&inner_turn);
+                let mic_speak = Arc::clone(&mic_turn);
+                let snap_speak = Arc::clone(&on_snap_turn);
+                let result = run_stt_llm_tts_turn(
+                    Arc::clone(&hub_turn),
+                    &settings_turn,
+                    &history,
+                    &audio,
+                    16_000,
+                    Arc::clone(&playback_turn),
+                    Arc::clone(&gate_turn),
+                    gen_id,
+                    turn_cancel,
+                    move |speaking_gen| {
+                        let maybe = {
+                            let mut st = inner_speak.lock().expect("voice inner mutex");
+                            if !st.active {
+                                None
+                            } else {
+                                st.state = VoiceState::Speaking;
+                                Some(snapshot_locked(
+                                    &st,
+                                    mic_speak.load(Ordering::SeqCst),
+                                    speaking_gen,
+                                ))
+                            }
+                        };
+                        if let Some(s) = maybe {
+                            snap_speak(s);
+                        }
+                    },
+                )
+                .await;
+
+                let done_snap = {
+                    let mut st = inner_turn.lock().expect("voice inner mutex");
+                    match result {
+                        Ok(outcome) => {
+                            if !outcome.user_text.is_empty() {
+                                let ts = now_unix_ms();
+                                st.history.push(ChatMessage {
+                                    role: MessageRole::User,
+                                    content: outcome.user_text.clone(),
+                                    images: Vec::new(),
+                                });
+                                st.transcripts.push(VoiceTranscriptEntry {
+                                    id: format!("u-{gen_id}-{ts}"),
+                                    generation_id: gen_id,
+                                    role: "user".to_string(),
+                                    text: outcome.user_text,
+                                    interrupted: false,
+                                    timestamp_ms: ts,
+                                });
+                                if !outcome.assistant_text.is_empty() {
+                                    st.history.push(ChatMessage {
+                                        role: MessageRole::Assistant,
+                                        content: outcome.assistant_text.clone(),
+                                        images: Vec::new(),
+                                    });
+                                    st.transcripts.push(VoiceTranscriptEntry {
+                                        id: format!("a-{gen_id}-{ts}"),
+                                        generation_id: gen_id,
+                                        role: "assistant".to_string(),
+                                        text: outcome.assistant_text,
+                                        interrupted: outcome.interrupted,
+                                        timestamp_ms: ts,
+                                    });
+                                }
+                                if st.history.len() > 40 {
+                                    let drain = st.history.len() - 40;
+                                    st.history.drain(..drain);
+                                }
+                                if st.transcripts.len() > 60 {
+                                    let drain = st.transcripts.len() - 60;
+                                    st.transcripts.drain(..drain);
+                                }
+                            }
+                            st.latency = outcome.latency;
+                            st.state = if st.active {
+                                VoiceState::Listening
+                            } else {
+                                VoiceState::Idle
+                            };
+                        }
+                        Err(VoiceError::Cancelled) => {
+                            st.state = if st.active {
+                                VoiceState::Listening
+                            } else {
+                                VoiceState::Idle
+                            };
+                        }
+                        Err(err) => {
+                            st.last_error = Some(err.to_string());
+                            st.state = if st.active {
+                                VoiceState::Listening
+                            } else {
+                                VoiceState::Idle
+                            };
+                        }
+                    }
+                    snapshot_locked(&st, mic_turn.load(Ordering::SeqCst), gate_turn.current_id())
+                };
+                on_snap_turn(done_snap);
+            }
+        });
 
         let snap = self.snapshot();
         on_snapshot(snap.clone());

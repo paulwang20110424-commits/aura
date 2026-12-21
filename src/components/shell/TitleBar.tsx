@@ -11,6 +11,7 @@ import {
   Monitor,
   OctagonX,
   Orbit,
+  Search,
   Smartphone,
   Square,
   X,
@@ -51,6 +52,7 @@ interface TitleBarProps {
   onHideAssistant: () => void;
   onDismissNotification: (id: string) => void;
   onClearNotifications: () => void;
+  onOpenCommandPalette: () => void;
   onNavigate: (section: NavSectionId) => void;
   onMinimize: () => void;
   onToggleMaximize: () => void;
@@ -82,6 +84,7 @@ export function TitleBar({
   onHideAssistant,
   onDismissNotification,
   onClearNotifications,
+  onOpenCommandPalette,
   onNavigate,
   onMinimize,
   onToggleMaximize,
@@ -156,6 +159,20 @@ export function TitleBar({
             <span>{emergencyStopActive ? 'Stopped' : 'Emergency Stop'}</span>
           </button>
         )}
+
+        {/* Spotlight Command Palette trigger */}
+        <button
+          type="button"
+          onClick={onOpenCommandPalette}
+          aria-label="Open command palette"
+          title={`Quick commands (${isMac ? '⌘K' : 'Ctrl+K'})`}
+          className="hidden sm:inline-flex h-7.5 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 text-[11.5px] font-medium text-[var(--fg-secondary)] hover:text-[var(--fg-primary)] transition-colors cursor-pointer"
+        >
+          <Search className="h-3 w-3" />
+          <span className="font-mono text-[10.5px] opacity-80">
+            {isMac ? '⌘K' : '^K'}
+          </span>
+        </button>
 
         {/* Live AI Provider connection status pill */}
         <button

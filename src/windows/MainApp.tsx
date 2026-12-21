@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   DEFAULT_SETTINGS,
   type AssistantMode,
@@ -42,43 +42,19 @@ import { auraIpc, isTauriRuntime } from '@/lib/ipc';
 import { applyTheme, watchSystemColorScheme } from '@/lib/theme';
 import { Sidebar } from '@/components/shell/Sidebar';
 import { TitleBar } from '@/components/shell/TitleBar';
+import { CommandPalette } from '@/components/shell/CommandPalette';
 import { QuitDialog } from '@/components/shell/QuitDialog';
 import { HomeView } from '@/features/home/HomeView';
-
-const AssistantView = lazy(() =>
-  import('@/features/assistant/AssistantView').then((m) => ({ default: m.AssistantView })),
-);
-const LiveVoiceView = lazy(() =>
-  import('@/features/voice/LiveVoiceView').then((m) => ({ default: m.LiveVoiceView })),
-);
-const VisionView = lazy(() =>
-  import('@/features/vision/VisionView').then((m) => ({ default: m.VisionView })),
-);
-const ComputerControlView = lazy(() =>
-  import('@/features/computer-control/ComputerControlView').then((m) => ({
-    default: m.ComputerControlView,
-  })),
-);
-const TasksView = lazy(() =>
-  import('@/features/tasks/TasksView').then((m) => ({ default: m.TasksView })),
-);
-const AgentsView = lazy(() =>
-  import('@/features/agents/AgentsView').then((m) => ({ default: m.AgentsView })),
-);
-const MemoryView = lazy(() =>
-  import('@/features/memory/MemoryView').then((m) => ({ default: m.MemoryView })),
-);
-const ModelProvidersView = lazy(() =>
-  import('@/features/providers/ModelProvidersView').then((m) => ({
-    default: m.ModelProvidersView,
-  })),
-);
-const McpPluginsView = lazy(() =>
-  import('@/features/mcp/McpPluginsView').then((m) => ({ default: m.McpPluginsView })),
-);
-const SettingsView = lazy(() =>
-  import('@/features/settings/SettingsView').then((m) => ({ default: m.SettingsView })),
-);
+import { AssistantView } from '@/features/assistant/AssistantView';
+import { LiveVoiceView } from '@/features/voice/LiveVoiceView';
+import { VisionView } from '@/features/vision/VisionView';
+import { ComputerControlView } from '@/features/computer-control/ComputerControlView';
+import { TasksView } from '@/features/tasks/TasksView';
+import { AgentsView } from '@/features/agents/AgentsView';
+import { MemoryView } from '@/features/memory/MemoryView';
+import { ModelProvidersView } from '@/features/providers/ModelProvidersView';
+import { McpPluginsView } from '@/features/mcp/McpPluginsView';
+import { SettingsView } from '@/features/settings/SettingsView';
 
 const SHORTCUT_SECTION_MAP: Record<string, NavSectionId> = {
   '1': 'home',
@@ -247,6 +223,7 @@ export function MainApp() {
   const [memorySnapshot, setMemorySnapshot] = useState<MemorySnapshot>(EMPTY_MEMORY_SNAPSHOT);
   const [mcpSnapshot, setMcpSnapshot] = useState<McpEcosystemSnapshot>(EMPTY_MCP_SNAPSHOT);
   const [notifications, setNotifications] = useState<DesktopNotification[]>([]);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [quitDialogOpen, setQuitDialogOpen] = useState(false);
   const isTauri = isTauriRuntime();
   const isMac = snapshot.platform.os === 'macos';
@@ -481,6 +458,11 @@ export function MainApp() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) {
+        return;
+      }
+      if (event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
         return;
       }
       const target = SHORTCUT_SECTION_MAP[event.key];
@@ -1168,6 +1150,7 @@ export function MainApp() {
           onHideAssistant={() => void handleHideAssistant()}
           onDismissNotification={(id) => void handleDismissNotification(id)}
           onClearNotifications={() => void handleClearNotifications()}
+          onOpenCommandPalette={() => setPaletteOpen(true)}
           onNavigate={setActiveSection}
           onMinimize={() => void auraIpc.windowMinimize()}
           onToggleMaximize={() => void auraIpc.windowToggleMaximize()}
@@ -1187,16 +1170,39 @@ export function MainApp() {
 
         <main className="aura-scroll flex-1 overflow-y-auto px-6 py-6 sm:px-8 sm:py-7">
           <div key={activeSection} className="aura-view-enter">
-            <Suspense
-              fallback={
-                <div className="p-6 text-xs text-[var(--fg-secondary)]">Loading module…</div>
-              }
-            >
-              {renderSection()}
-            </Suspense>
+            {renderSection()}
           </div>
         </main>
       </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        settings={settings}
+        isMac={isMac}
+        onNavigate={setActiveSection}
+        onAutoConnectAll={() => void handleAutoConnectAll()}
+        onToggleOrb={() => void handleToggleOrb()}
+        onToggleGlobalMic={() =>
+          void handleSetGlobalMicDisabled(
+            !(settings.voice.global_mic_disabled || voiceSnapshot.mic_globally_disabled),
+          )
+        }
+        onSetTheme={(theme) => void handleUpdateSettings({ ...settings, theme })}
+        onSelectProvider={(id) =>
+          void handleUpdateSettings({
+            ...settings,
+            active_provider_id: id,
+            providers: settings.providers.map((p) =>
+              p.id === id ? { ...p, enabled: true } : p,
+            ),
+          })
+        }
+        onQuickTask={(goal) => void handleStartTask(goal)}
+        onQuickScreenshot={() => {
+          void auraIpc.quickScreenshotAnalysis('Briefly describe what is on my screen.');
+        }}
+      />
 
       <QuitDialog
         open={quitDialogOpen}

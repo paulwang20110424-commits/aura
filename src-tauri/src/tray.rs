@@ -2,7 +2,9 @@ use crate::state::AppState;
 use crate::{autostart, shortcuts, windows, EVENT_NAVIGATE, EVENT_SETTINGS_CHANGED};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItemBuilder, MenuBuilder, MenuItemBuilder, PredefinedMenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder};
+#[cfg(not(target_os = "macos"))]
+use tauri::tray::TrayIconEvent;
 use tauri::{AppHandle, Emitter, Manager};
 
 const TRAY_ID: &str = "aura-main-tray";

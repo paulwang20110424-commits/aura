@@ -1463,6 +1463,14 @@ export const auraIpc = {
     }
   },
 
+  async openSystemPrivacySettings(
+    pane: 'accessibility' | 'screen_recording' | 'automation' | 'microphone' | 'camera',
+  ): Promise<void> {
+    if (isTauriRuntime()) {
+      await invoke('open_system_privacy_settings', { pane });
+    }
+  },
+
   async updateModelRouting(routing: ModelRoutingConfig): Promise<AuraSettings> {
     if (isTauriRuntime()) {
       return invoke<AuraSettings>('update_model_routing', { routing });

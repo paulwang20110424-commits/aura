@@ -2,6 +2,19 @@
 
 All notable changes to Project AURA are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] — 2026-12-21
+
+### Added
+- **End-to-End Live Voice Turn Dispatch:** `crates/aura-audio/src/engine.rs` now buffers VAD-detected speech utterances and dispatches them via lock-free `try_send` to `run_stt_llm_tts_turn` using a safe `spawn_async()` worker. Converted `start_voice_session` to `async fn`.
+- **Spotlight Command Palette (`⌘K` / `Ctrl+K`):** Added `src/components/shell/CommandPalette.tsx` and TitleBar trigger for instant navigation, quick actions, theme switching, and provider switching.
+- **macOS Privacy Pane Shortcuts:** Added allowlisted `open_system_privacy_settings` Tauri command and 1-click buttons in `ComputerControlView`.
+- **Floating Orb Error Toast:** Added auto-clearing dismissible error toast in `OrbApp` for Quick Voice, Quick Screenshot, and Quick Task actions.
+- Added test suite `src/__tests__/command-palette.test.tsx`.
+
+### Changed
+- Switched `MainApp` views to direct bundled static imports for instant 0ms section transitions with no `"Loading module…"` flash.
+- Removed unused `workspace.package.rust-version` warning in `Cargo.toml` and gated `TrayIconEvent` import to non-macOS targets in `src-tauri/src/tray.rs`.
+
 ## [1.2.0] — 2026-12-21
 
 ### Added

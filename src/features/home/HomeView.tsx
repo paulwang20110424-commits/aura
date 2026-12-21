@@ -92,7 +92,7 @@ export function HomeView({
                 <h2 className="text-[26px] font-semibold tracking-[-0.03em] text-[var(--fg-primary)]">
                   AURA Desktop
                 </h2>
-                <Badge variant="accent">v1.2.0</Badge>
+                <Badge variant="accent">v1.3.0</Badge>
                 <Badge variant={connectedStatus ? 'success' : 'warning'}>
                   {connectedStatus ? (
                     <>

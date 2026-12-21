@@ -58,6 +58,13 @@ export function OrbApp() {
   const [quickTaskOpen, setQuickTaskOpen] = useState(false);
   const [quickTaskText, setQuickTaskText] = useState('');
   const [busyAction, setBusyAction] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!actionError) return;
+    const t = setTimeout(() => setActionError(null), 4500);
+    return () => clearTimeout(t);
+  }, [actionError]);
 
   useEffect(() => {
     let cancelled = false;
@@ -166,14 +173,15 @@ export function OrbApp() {
   const handleQuickVoice = async () => {
     if (busyAction) return;
     setBusyAction(true);
+    setActionError(null);
     try {
       if (voice?.active) {
         await auraIpc.stopVoiceSession();
       } else {
         await auraIpc.startVoiceSession();
       }
-    } catch {
-      // Notification/state is surfaced via auraIpc/global mic status.
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusyAction(false);
     }
@@ -186,8 +194,11 @@ export function OrbApp() {
   const handleQuickScreenshot = async () => {
     if (busyAction) return;
     setBusyAction(true);
+    setActionError(null);
     try {
       await auraIpc.quickScreenshotAnalysis('Briefly describe what is on my screen.');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusyAction(false);
     }
@@ -198,10 +209,13 @@ export function OrbApp() {
     const goal = quickTaskText.trim();
     if (!goal || busyAction) return;
     setBusyAction(true);
+    setActionError(null);
     try {
       await auraIpc.startComputerTask(goal);
       setQuickTaskText('');
       setQuickTaskOpen(false);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusyAction(false);
     }
@@ -442,6 +456,24 @@ export function OrbApp() {
             <Send className="h-3 w-3" />
           </button>
         </form>
+      )}
+
+      {/* Action error feedback toast */}
+      {actionError && (
+        <div
+          role="alert"
+          className="flex w-full max-w-[224px] items-start gap-2 rounded-xl border border-rose-400/50 bg-rose-950/90 px-2.5 py-1.5 text-[10.5px] text-rose-100 shadow-lg backdrop-blur-xl"
+        >
+          <span className="min-w-0 flex-1 line-clamp-2">{actionError}</span>
+          <button
+            type="button"
+            aria-label="Dismiss error"
+            onClick={() => setActionError(null)}
+            className="shrink-0 rounded p-0.5 hover:bg-white/15 cursor-pointer"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
       )}
 
       {/* Persistent task notification toast */}

@@ -703,7 +703,42 @@ pub fn get_voice_snapshot(state: State<'_, AppState>) -> VoiceSnapshot {
 }
 
 #[tauri::command]
-pub fn start_voice_session(
+pub fn open_system_privacy_settings(pane: String) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let uri = match pane.as_str() {
+            "accessibility" => {
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+            }
+            "screen_recording" => {
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+            }
+            "automation" => {
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"
+            }
+            "microphone" => {
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+            }
+            "camera" => {
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"
+            }
+            _ => return Err(format!("Unknown privacy pane '{pane}'.")),
+        };
+        std::process::Command::new("/usr/bin/open")
+            .arg(uri)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Failed to open System Settings: {e}"))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = pane;
+        Err("Direct privacy pane shortcut is currently supported on macOS; open your OS Settings manually.".to_string())
+    }
+}
+
+#[tauri::command]
+pub async fn start_voice_session(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<VoiceSnapshot, String> {

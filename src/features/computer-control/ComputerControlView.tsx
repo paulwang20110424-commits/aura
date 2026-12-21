@@ -20,6 +20,7 @@ import {
   type SafetyPolicyTier,
   type TaskSnapshot,
 } from '@/types/aura';
+import { auraIpc } from '@/lib/ipc';
 import { formatShortcutDisplay } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -385,6 +386,51 @@ export function ComputerControlView({
                 • {tip}
               </p>
             ))}
+
+            {isMac && (
+              <div className="flex flex-wrap gap-2 border-t border-[var(--border-hairline)] pt-3">
+                {!environment?.accessibility_granted && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      void auraIpc.openSystemPrivacySettings('accessibility').catch((err) => {
+                        setError(err instanceof Error ? err.message : String(err));
+                      })
+                    }
+                  >
+                    Open Accessibility Settings
+                  </Button>
+                )}
+                {!environment?.screen_recording_granted && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      void auraIpc.openSystemPrivacySettings('screen_recording').catch((err) => {
+                        setError(err instanceof Error ? err.message : String(err));
+                      })
+                    }
+                  >
+                    Open Screen Recording Settings
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    void auraIpc.openSystemPrivacySettings('automation').catch((err) => {
+                      setError(err instanceof Error ? err.message : String(err));
+                    })
+                  }
+                >
+                  Open Automation Settings
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
 

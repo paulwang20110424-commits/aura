@@ -96,6 +96,7 @@ pub fn run() {
             commands::test_provider_connection,
             commands::auto_connect_providers,
             commands::open_external_url,
+            commands::open_system_privacy_settings,
             commands::update_model_routing,
             commands::get_usage_summary,
             commands::reset_usage_summary,
