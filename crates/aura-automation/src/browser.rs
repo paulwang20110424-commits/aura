@@ -221,6 +221,7 @@ impl BrowserAdapter {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
+            .kill_on_drop(true)
             .spawn()
             .map_err(|e| AutomationError::Browser(format!("Failed to start browser worker: {e}")))?;
 
@@ -233,7 +234,7 @@ impl BrowserAdapter {
 
         let output = tokio::select! {
             _ = cancel.cancelled() => {
-                let _ = child.kill().await;
+                // `wait_with_output()` owns `child`; dropping it triggers `kill_on_drop(true)`.
                 return Err(AutomationError::Cancelled);
             }
             res = child.wait_with_output() => {
