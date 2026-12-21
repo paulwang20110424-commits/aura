@@ -1,5 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Eye, EyeOff, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import {
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Globe,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import {
   MODEL_CATEGORIES,
   type ModelCategory,
@@ -10,12 +20,17 @@ import {
 } from '@/types/aura';
 import {
   PROVIDER_KIND_META,
+  QUICK_PROVIDER_PRESETS,
+  type QuickProviderPreset,
   createBlankProvider,
   defaultCapabilitiesForKind,
+  normalizeProviderBaseUrlClient,
   slugifyProviderId,
   validateCustomHeadersClient,
   validateProviderEndpointUrl,
+  validateWebsiteUrlClient,
 } from './providerPresets';
+import { auraIpc } from '@/lib/ipc';
 import { AuraDialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -51,14 +66,18 @@ export function ProviderEditorDialog({
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [fieldErrorTarget, setFieldErrorTarget] = useState<'name' | 'url' | null>(null);
+  const [fieldErrorTarget, setFieldErrorTarget] = useState<'name' | 'website' | 'url' | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setDraft(
       existingProfile
-        ? structuredClone(existingProfile)
+        ? {
+            ...structuredClone(existingProfile),
+            website_url: existingProfile.website_url ?? '',
+            auto_connect: existingProfile.auto_connect ?? true,
+          }
         : createBlankProvider('openai_compatible'),
     );
     setApiKeyInput('');
@@ -69,11 +88,38 @@ export function ProviderEditorDialog({
 
   const allowPrivateLan = Boolean(draft.options.allow_private_lan);
 
+  const handleApplyPreset = (preset: QuickProviderPreset) => {
+    const baseCaps = defaultCapabilitiesForKind(preset.kind);
+    const protocol =
+      preset.streaming_protocol ?? PROVIDER_KIND_META[preset.kind].defaultProtocol;
+    setDraft((prev) => ({
+      ...prev,
+      name: preset.name,
+      kind: preset.kind,
+      website_url: preset.website_url,
+      base_url: preset.base_url,
+      default_model: preset.default_model,
+      streaming: {
+        enabled: protocol !== 'none',
+        protocol,
+      },
+      capabilities: {
+        ...baseCaps,
+        ...(preset.capabilities ?? {}),
+      },
+      auto_connect: true,
+      enabled: true,
+    }));
+    setError(null);
+    setFieldErrorTarget(null);
+  };
+
   const handleKindChange = (kind: ProviderKind) => {
     const meta = PROVIDER_KIND_META[kind];
     setDraft((prev) => ({
       ...prev,
       kind,
+      website_url: isEditing ? prev.website_url : meta.defaultWebsiteUrl ?? '',
       base_url: isEditing ? prev.base_url : meta.defaultBaseUrl,
       default_model: isEditing ? prev.default_model : meta.defaultModel,
       streaming: {
@@ -155,7 +201,18 @@ export function ProviderEditorDialog({
       return;
     }
 
-    const urlErr = validateProviderEndpointUrl(draft.base_url, allowPrivateLan);
+    const rawWebsite = (draft.website_url ?? '').trim();
+    if (rawWebsite) {
+      const siteErr = validateWebsiteUrlClient(rawWebsite);
+      if (siteErr) {
+        setError(siteErr);
+        setFieldErrorTarget('website');
+        return;
+      }
+    }
+
+    const normalizedBaseUrl = normalizeProviderBaseUrlClient(draft.base_url, draft.kind);
+    const urlErr = validateProviderEndpointUrl(normalizedBaseUrl, allowPrivateLan);
     if (urlErr) {
       setError(urlErr);
       setFieldErrorTarget('url');
@@ -186,8 +243,10 @@ export function ProviderEditorDialog({
       ...draft,
       id: existingProfile ? existingProfile.id : slugifyProviderId(trimmedName),
       name: trimmedName,
-      base_url: draft.base_url.trim(),
+      website_url: rawWebsite || null,
+      base_url: normalizedBaseUrl,
       default_model: draft.default_model.trim(),
+      auto_connect: draft.auto_connect ?? true,
       custom_headers: cleanedHeaders.map((h) => ({
         name: h.name.trim(),
         value: h.value.trim(),
@@ -227,6 +286,34 @@ export function ProviderEditorDialog({
           >
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
+          </div>
+        )}
+
+        {!isEditing && (
+          <div className="space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 p-3">
+            <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--fg-secondary)]">
+              <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <span>Quick Setup Presets — click to auto-fill website, API URL &amp; model</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_PROVIDER_PRESETS.map((preset) => {
+                const selected = draft.name === preset.name && draft.base_url === preset.base_url;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleApplyPreset(preset)}
+                    className={
+                      selected
+                        ? 'rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--accent)] transition-colors cursor-pointer'
+                        : 'rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--fg-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--fg-primary)] transition-colors cursor-pointer'
+                    }
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -278,6 +365,55 @@ export function ProviderEditorDialog({
           </div>
         </div>
 
+        {/* Official Website URL */}
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor={`${idPrefix}-website`}
+            className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--fg-secondary)]"
+          >
+            <Globe className="h-3.5 w-3.5" />
+            <span>Official website URL</span>
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id={`${idPrefix}-website`}
+              name="website_url"
+              type="url"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={fieldErrorTarget === 'website' || undefined}
+              value={draft.website_url ?? ''}
+              onChange={(e) => {
+                setDraft((p) => ({ ...p, website_url: e.target.value }));
+                if (fieldErrorTarget === 'website') setError(null);
+              }}
+              placeholder="https://platform.deepseek.com"
+              className="h-9 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 font-mono text-[12px] text-[var(--fg-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={
+                !(draft.website_url ?? '').trim() ||
+                Boolean(validateWebsiteUrlClient(draft.website_url ?? ''))
+              }
+              onClick={() => {
+                const target = (draft.website_url ?? '').trim();
+                if (!target) return;
+                void auraIpc.openExternalUrl(target).catch((err) => {
+                  setError(err instanceof Error ? err.message : String(err));
+                });
+              }}
+              aria-label="Open official website"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Open
+            </Button>
+          </div>
+        </div>
+
         <div className="grid gap-3.5 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
             <label
@@ -304,6 +440,9 @@ export function ProviderEditorDialog({
               placeholder="https://api.openai.com/v1"
               className="h-9 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 font-mono text-[12px] text-[var(--fg-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             />
+            <span className="text-[11px] text-[var(--fg-tertiary)]">
+              Trailing <code className="font-mono">/chat/completions</code> is normalized automatically.
+            </span>
           </div>
 
           <div className="flex flex-col gap-1">
@@ -672,13 +811,40 @@ export function ProviderEditorDialog({
           </div>
         </details>
 
-        <div className="flex items-center justify-end gap-2 border-t border-[var(--border-hairline)] pt-4">
-          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={saving}>
-            {saving ? 'Saving…' : isEditing ? 'Save Provider' : 'Add Provider'}
-          </Button>
+        {/* Auto-connect preference */}
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/45 px-3.5 py-2.5">
+          <div>
+            <div className="text-[12px] font-medium text-[var(--fg-primary)]">
+              Auto-Connect on save &amp; startup
+            </div>
+            <p className="text-[11px] text-[var(--fg-secondary)]">
+              Automatically probes this API endpoint, discovers models, and activates routing if no other provider is connected.
+            </p>
+          </div>
+          <Switch
+            checked={draft.auto_connect ?? true}
+            onCheckedChange={(checked) =>
+              setDraft((p) => ({ ...p, auto_connect: checked }))
+            }
+            aria-label="Auto-connect provider"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4">
+          <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--fg-tertiary)]">
+            <RefreshCw className="h-3 w-3" />
+            {(draft.auto_connect ?? true)
+              ? 'Auto-connects immediately on save'
+              : 'Manual connection test only'}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Saving & Connecting…' : isEditing ? 'Save Provider' : 'Add Provider'}
+            </Button>
+          </div>
         </div>
       </form>
     </AuraDialog>

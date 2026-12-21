@@ -195,7 +195,7 @@ export function Sidebar({
               />
               {isTauri ? 'Native Shell' : 'UI Preview'}
             </span>
-            <span className="font-mono text-[10.5px]">v1.0.0</span>
+            <span className="font-mono text-[10.5px]">v1.1.0</span>
           </div>
         )}
       </div>

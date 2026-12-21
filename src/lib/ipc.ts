@@ -76,8 +76,10 @@ import {
   type VoiceSnapshot,
 } from '@/types/aura';
 import {
+  normalizeProviderBaseUrlClient,
   validateCustomHeadersClient,
   validateProviderEndpointUrl,
+  validateWebsiteUrlClient,
 } from '@/features/providers/providerPresets';
 
 export const EVENT_SETTINGS_CHANGED = 'aura://settings-changed';
@@ -913,12 +915,14 @@ function normalizePreviewSettings(parsed: Partial<AuraSettings>): AuraSettings {
           delete clean.apiKey;
           return {
             ...(clean as unknown as ProviderProfile),
+            website_url: p.website_url ?? null,
             category_models: p.category_models ?? {},
             custom_headers: p.custom_headers ?? [],
             timeout_ms: p.timeout_ms ?? 30000,
             streaming: p.streaming ?? { enabled: true, protocol: 'sse' },
             options: p.options ?? {},
             capabilities: p.capabilities ?? DEFAULT_SETTINGS.providers[4].capabilities,
+            auto_connect: p.auto_connect ?? true,
           };
         })
       : structuredClone(DEFAULT_SETTINGS.providers),
@@ -1295,8 +1299,14 @@ export const auraIpc = {
     if (profile.timeout_ms < 1000 || profile.timeout_ms > 300000) {
       throw new Error('Timeout must be between 1,000 ms and 300,000 ms.');
     }
+    const normalizedBaseUrl = normalizeProviderBaseUrlClient(profile.base_url, profile.kind);
+    const cleanedWebsiteUrl = profile.website_url?.trim() ? profile.website_url.trim() : null;
+    if (cleanedWebsiteUrl) {
+      const siteErr = validateWebsiteUrlClient(cleanedWebsiteUrl);
+      if (siteErr) throw new Error(siteErr);
+    }
     const allowLan = Boolean(profile.options.allow_private_lan);
-    const urlErr = validateProviderEndpointUrl(profile.base_url, allowLan);
+    const urlErr = validateProviderEndpointUrl(normalizedBaseUrl, allowLan);
     if (urlErr) throw new Error(urlErr);
     const hdrErr = validateCustomHeadersClient(profile.custom_headers);
     if (hdrErr) throw new Error(hdrErr);
@@ -1304,6 +1314,9 @@ export const auraIpc = {
     const settings = readPreviewSettings();
     const cleanedProfile: ProviderProfile = {
       ...profile,
+      website_url: cleanedWebsiteUrl,
+      base_url: normalizedBaseUrl,
+      auto_connect: profile.auto_connect ?? true,
       custom_headers: profile.custom_headers.filter(
         (h) => h.name.trim().length > 0,
       ),
@@ -1320,6 +1333,19 @@ export const auraIpc = {
       previewSecretStore.set(cleanedProfile.id, apiKey.trim());
     }
     previewLastTests.delete(cleanedProfile.id);
+
+    const isLoopback = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/i.test(
+      cleanedProfile.base_url,
+    );
+    const hasKey = previewSecretStore.has(cleanedProfile.id);
+    if (
+      cleanedProfile.enabled &&
+      cleanedProfile.auto_connect !== false &&
+      (cleanedProfile.kind === 'ollama' || hasKey || isLoopback)
+    ) {
+      await auraIpc.testProviderConnection(cleanedProfile.id);
+    }
+
     notifyPreview();
     notifyPreviewProviders();
     return buildPreviewProviderStatuses(settings);
@@ -1403,6 +1429,38 @@ export const auraIpc = {
     previewLastTests.set(providerId, result);
     notifyPreviewProviders();
     return result;
+  },
+
+  async autoConnectProviders(): Promise<ProviderRuntimeStatus[]> {
+    if (isTauriRuntime()) {
+      return invoke<ProviderRuntimeStatus[]>('auto_connect_providers');
+    }
+    const settings = readPreviewSettings();
+    for (const p of settings.providers) {
+      if (!p.enabled || p.auto_connect === false) continue;
+      const isLoopback = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/i.test(
+        p.base_url,
+      );
+      if (p.kind === 'ollama' || previewSecretStore.has(p.id) || isLoopback) {
+        await auraIpc.testProviderConnection(p.id);
+      }
+    }
+    notifyPreviewProviders();
+    return buildPreviewProviderStatuses(readPreviewSettings());
+  },
+
+  async openExternalUrl(url: string): Promise<void> {
+    const err = validateWebsiteUrlClient(url);
+    if (err) throw new Error(err);
+    const trimmed = url.trim();
+    if (!trimmed) throw new Error('URL cannot be empty.');
+    if (isTauriRuntime()) {
+      await invoke('open_external_url', { url: trimmed });
+      return;
+    }
+    if (typeof window !== 'undefined' && typeof window.open === 'function') {
+      window.open(trimmed, '_blank', 'noopener,noreferrer');
+    }
   },
 
   async updateModelRouting(routing: ModelRoutingConfig): Promise<AuraSettings> {

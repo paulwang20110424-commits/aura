@@ -9,19 +9,19 @@
   </p>
 
   <p>
-    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_x64-setup.exe">
+    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.1.0_x64-setup.exe">
       <img src="https://img.shields.io/badge/Download-WINDOWS-1f2937?style=for-the-badge&logo=windows11&logoColor=white" alt="Download Windows" />
     </a>
     &nbsp;
-    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_aarch64.dmg">
+    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.1.0_aarch64.dmg">
       <img src="https://img.shields.io/badge/Download-MACOS%20(ARM64)-1f2937?style=for-the-badge&logo=apple&logoColor=white" alt="Download macOS Apple Silicon" />
     </a>
     &nbsp;
-    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_x64.dmg">
+    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.1.0_x64.dmg">
       <img src="https://img.shields.io/badge/Download-MACOS%20(INTEL)-1f2937?style=for-the-badge&logo=apple&logoColor=white" alt="Download macOS Intel" />
     </a>
     &nbsp;
-    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_amd64.AppImage">
+    <a href="https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.1.0_amd64.AppImage">
       <img src="https://img.shields.io/badge/Download-LINUX-1f2937?style=for-the-badge&logo=linux&logoColor=white" alt="Download Linux" />
     </a>
   </p>
@@ -50,13 +50,13 @@ Click any link below for a direct installer download, or browse **[GitHub Releas
 
 | Platform | Architecture | Installer Format | Direct Download |
 | -------- | ------------ | ---------------- | --------------- |
-| **macOS 12.3+** | Apple Silicon (`arm64`) | `.dmg` | [AURA_1.0.0_aarch64.dmg](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_aarch64.dmg) |
-| **macOS 12.3+** | Intel (`x86_64`) | `.dmg` | [AURA_1.0.0_x64.dmg](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_x64.dmg) |
-| **Windows 10/11** | `x64` | NSIS `.exe` | [AURA_1.0.0_x64-setup.exe](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_x64-setup.exe) |
-| **Windows 10/11** | `x64` | WiX `.msi` | [AURA_1.0.0_x64_en-US.msi](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_x64_en-US.msi) |
-| **Linux** | `x64` | `.AppImage` | [AURA_1.0.0_amd64.AppImage](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_amd64.AppImage) |
-| **Linux (Debian/Ubuntu)** | `x64` | `.deb` | [AURA_1.0.0_amd64.deb](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.0.0_amd64.deb) |
-| **Linux (Fedora/RHEL)** | `x64` | `.rpm` | [AURA-1.0.0-1.x86_64.rpm](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA-1.0.0-1.x86_64.rpm) |
+| **macOS 12.3+** | Apple Silicon (`arm64`) | `.dmg` | [AURA_1.1.0_aarch64.dmg](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.1.0_aarch64.dmg) |
+| **macOS 12.3+** | Intel (`x86_64`) | `.dmg` | [AURA_1.1.0_x64.dmg](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.1.0_x64.dmg) |
+| **Windows 10/11** | `x64` | NSIS `.exe` | [AURA_1.1.0_x64-setup.exe](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.1.0_x64-setup.exe) |
+| **Windows 10/11** | `x64` | WiX `.msi` | [AURA_1.1.0_x64_en-US.msi](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.1.0_x64_en-US.msi) |
+| **Linux** | `x64` | `.AppImage` | [AURA_1.1.0_amd64.AppImage](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.1.0_amd64.AppImage) |
+| **Linux (Debian/Ubuntu)** | `x64` | `.deb` | [AURA_1.1.0_amd64.deb](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA_1.1.0_amd64.deb) |
+| **Linux (Fedora/RHEL)** | `x64` | `.rpm` | [AURA-1.1.0-1.x86_64.rpm](https://github.com/paulwang20110424-commits/aura/releases/latest/download/AURA-1.1.0-1.x86_64.rpm) |
 
 > **Desktop Software, Not a Website:** AURA compiles into an installable standalone desktop binary built with **Tauri 2**, **Rust**, **React 19**, **TypeScript**, **Vite**, **Tailwind CSS**, and **shadcn/ui**. No external browser or dev server required after installation.
 

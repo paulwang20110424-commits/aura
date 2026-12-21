@@ -79,6 +79,7 @@ mod tests {
             id: "generic".into(),
             name: "Generic Endpoint".into(),
             kind: ProviderKind::OpenaiCompatible,
+            website_url: None,
             base_url: "https://example.com/v1".into(),
             default_model: "chat-model".into(),
             category_models: BTreeMap::new(),
@@ -87,6 +88,7 @@ mod tests {
             streaming: StreamingConfig::default(),
             options: BTreeMap::new(),
             capabilities: ProviderCapabilities::default_for_kind(ProviderKind::OpenaiCompatible),
+            auto_connect: true,
             enabled: true,
         };
         assert!(CapabilityRegistry::ensure_category_supported(&profile, ModelCategory::GeneralText).is_ok());

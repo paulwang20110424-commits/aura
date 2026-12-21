@@ -14,10 +14,11 @@ use aura_automation::{
 };
 use aura_companion::{CompanionEventCallback, CompanionSnapshot, PairingOffer};
 use aura_core::{
-    validate_shortcut_bindings, AgentPreferences, AssistantMode, AuraSettings,
-    AutomationPreferences, CompanionPreferences, DesktopNotification, McpPluginPreferences,
-    McpServerConfig, MemoryPreferences, ModelRoutingConfig, NotificationSeverity,
-    OrbPositionPreset, OrbSize, PluginPermission, ProviderProfile, RuntimeSnapshot, ShortcutConfig,
+    normalize_provider_base_url, validate_shortcut_bindings, validate_website_url,
+    AgentPreferences, AssistantMode, AuraSettings, AutomationPreferences, CategoryRoute,
+    CompanionPreferences, DesktopNotification, McpPluginPreferences, McpServerConfig,
+    MemoryPreferences, ModelCategory, ModelRoutingConfig, NotificationSeverity, OrbPositionPreset,
+    OrbSize, PluginPermission, ProviderProfile, RuntimeSnapshot, ShortcutConfig,
     ShortcutRegistrationStatus, VisionPreferences, VoicePreferences,
 };
 use aura_mcp::{McpEcosystemSnapshot, McpEventCallback, PluginManifest};
@@ -302,12 +303,140 @@ pub fn list_providers_status(state: State<'_, AppState>) -> Vec<ProviderRuntimeS
 }
 
 #[tauri::command]
-pub fn upsert_provider(
+pub fn open_external_url(url: String) -> Result<(), String> {
+    let safe_url = validate_website_url(&url)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "URL cannot be empty.".to_string())?;
+
+    #[cfg(target_os = "macos")]
+    let spawn_result = std::process::Command::new("open").arg(&safe_url).spawn();
+
+    #[cfg(target_os = "windows")]
+    let spawn_result = std::process::Command::new("cmd")
+        .args(["/C", "start", "", &safe_url])
+        .spawn();
+
+    #[cfg(target_os = "linux")]
+    let spawn_result = std::process::Command::new("xdg-open").arg(&safe_url).spawn();
+
+    spawn_result
+        .map(|_| ())
+        .map_err(|e| format!("Failed to open browser: {e}"))
+}
+
+fn promote_connected_provider_if_needed(
+    state: &AppState,
+    connected_id: &str,
+    discovered_models: &[String],
+) -> Option<AuraSettings> {
+    let mut settings = state.settings();
+    let hub = state.model_hub();
+    let mut changed = false;
+
+    if let Some(provider) = settings.providers.iter_mut().find(|p| p.id == connected_id) {
+        if matches!(
+            provider.default_model.trim(),
+            "local-model" | "custom-model"
+        ) && !discovered_models.is_empty()
+        {
+            provider.default_model = discovered_models[0].clone();
+            changed = true;
+        }
+    }
+
+    let current_active_ok = !settings.active_provider_id.is_empty()
+        && hub
+            .last_test(&settings.active_provider_id)
+            .map(|r| r.ok)
+            .unwrap_or(false);
+
+    let connected_profile = settings
+        .providers
+        .iter()
+        .find(|p| p.id == connected_id && p.enabled)
+        .cloned();
+
+    if let Some(profile) = connected_profile {
+        if !current_active_ok {
+            settings.active_provider_id = connected_id.to_string();
+            changed = true;
+        }
+
+        for cat in [
+            ModelCategory::GeneralText,
+            ModelCategory::Reasoning,
+            ModelCategory::Vision,
+        ] {
+            if !profile.capabilities.supports_category(cat) {
+                continue;
+            }
+            let route_ok = settings
+                .model_routing
+                .routes
+                .get(&cat)
+                .map(|r| {
+                    !r.provider_id.is_empty()
+                        && hub.last_test(&r.provider_id).map(|t| t.ok).unwrap_or(false)
+                })
+                .unwrap_or(false);
+            if !route_ok {
+                let target_model = profile.model_for_category(cat).to_string();
+                let needs_update = settings
+                    .model_routing
+                    .routes
+                    .get(&cat)
+                    .map(|r| r.provider_id != connected_id || r.model != target_model)
+                    .unwrap_or(true);
+                if needs_update {
+                    let (fb_id, fb_model) = settings
+                        .model_routing
+                        .routes
+                        .get(&cat)
+                        .map(|r| (r.fallback_provider_id.clone(), r.fallback_model.clone()))
+                        .unwrap_or((None, None));
+                    settings.model_routing.routes.insert(
+                        cat,
+                        CategoryRoute {
+                            provider_id: connected_id.to_string(),
+                            model: target_model,
+                            fallback_provider_id: if fb_id.as_deref() == Some(connected_id) {
+                                None
+                            } else {
+                                fb_id
+                            },
+                            fallback_model: if fb_id.as_deref() == Some(connected_id) {
+                                None
+                            } else {
+                                fb_model
+                            },
+                        },
+                    );
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    if changed {
+        state.save_settings(settings).ok()
+    } else {
+        None
+    }
+}
+
+#[tauri::command]
+pub async fn upsert_provider(
     app: AppHandle,
     state: State<'_, AppState>,
-    profile: ProviderProfile,
+    mut profile: ProviderProfile,
     api_key: Option<String>,
 ) -> Result<Vec<ProviderRuntimeStatus>, String> {
+    profile.base_url = normalize_provider_base_url(&profile.base_url, profile.kind);
+    profile.website_url = match profile.website_url.as_deref() {
+        Some(url) => validate_website_url(url).map_err(|e| e.to_string())?,
+        None => None,
+    };
+
     profile.validate().map_err(|e| e.to_string())?;
     validate_custom_headers(&profile.custom_headers).map_err(|e| e.to_string())?;
     validate_endpoint_url_syntax(&profile.base_url, profile.kind, profile.allow_private_lan())
@@ -336,7 +465,79 @@ pub fn upsert_provider(
     let statuses = hub.list_statuses(&saved);
     let _ = app.emit(EVENT_SETTINGS_CHANGED, &saved);
     let _ = app.emit(EVENT_PROVIDERS_CHANGED, &statuses);
+
+    // Automatically connect immediately after saving when eligible.
+    if hub.is_provider_ready_for_auto_connect(&profile) {
+        let result = hub.test_provider(&profile).await;
+        if result.ok {
+            if let Some(updated) =
+                promote_connected_provider_if_needed(&state, &profile.id, &result.discovered_models)
+            {
+                let _ = app.emit(EVENT_SETTINGS_CHANGED, &updated);
+            }
+        }
+        let fresh_settings = state.settings();
+        let fresh_statuses = hub.list_statuses(&fresh_settings);
+        let _ = app.emit(EVENT_PROVIDERS_CHANGED, &fresh_statuses);
+        return Ok(fresh_statuses);
+    }
+
     Ok(statuses)
+}
+
+pub async fn run_auto_connect_all(app: &AppHandle) -> Vec<ProviderRuntimeStatus> {
+    let state = app.state::<AppState>();
+    let settings = state.settings();
+    let hub = state.model_hub();
+
+    let candidates: Vec<ProviderProfile> = settings
+        .providers
+        .iter()
+        .filter(|p| hub.is_provider_ready_for_auto_connect(p))
+        .cloned()
+        .collect();
+
+    let mut handles = Vec::with_capacity(candidates.len());
+    for profile in candidates {
+        let hub_clone = Arc::clone(&hub);
+        handles.push(tauri::async_runtime::spawn(async move {
+            let result = hub_clone.test_provider(&profile).await;
+            (profile.id, result)
+        }));
+    }
+
+    let mut succeeded: Vec<(String, ConnectionTestResult)> = Vec::new();
+    for handle in handles {
+        if let Ok((id, res)) = handle.await {
+            if res.ok {
+                succeeded.push((id, res));
+            }
+        }
+    }
+
+    if !succeeded.is_empty() {
+        let active_id = settings.active_provider_id.clone();
+        let preferred_idx = succeeded
+            .iter()
+            .position(|(id, _)| id == &active_id)
+            .unwrap_or(0);
+        let (pref_id, pref_res) = &succeeded[preferred_idx];
+        if let Some(updated) =
+            promote_connected_provider_if_needed(&state, pref_id, &pref_res.discovered_models)
+        {
+            let _ = app.emit(EVENT_SETTINGS_CHANGED, &updated);
+        }
+    }
+
+    let fresh_settings = state.settings();
+    let statuses = hub.list_statuses(&fresh_settings);
+    let _ = app.emit(EVENT_PROVIDERS_CHANGED, &statuses);
+    statuses
+}
+
+#[tauri::command]
+pub async fn auto_connect_providers(app: AppHandle) -> Result<Vec<ProviderRuntimeStatus>, String> {
+    Ok(run_auto_connect_all(&app).await)
 }
 
 #[tauri::command]

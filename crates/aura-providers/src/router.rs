@@ -8,7 +8,7 @@ use crate::types::{
     now_unix_ms, ConnectionTestResult, InferenceRequest, InferenceResponse, ProviderError,
     ProviderRuntimeStatus, UsageLedger, UsageSummary,
 };
-use aura_core::{AuraSettings, ModelCategory, ProviderProfile};
+use aura_core::{AuraSettings, ModelCategory, ProviderKind, ProviderProfile};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -68,6 +68,40 @@ impl ModelHub {
             .lock()
             .expect("last_tests mutex")
             .remove(provider_id);
+    }
+
+    pub fn last_test(&self, provider_id: &str) -> Option<ConnectionTestResult> {
+        self.last_tests
+            .lock()
+            .expect("last_tests mutex")
+            .get(provider_id)
+            .cloned()
+    }
+
+    /// Returns true when a provider is enabled, opted into auto-connect, and
+    /// either requires no API key (Ollama / loopback) or already has a key stored.
+    pub fn is_provider_ready_for_auto_connect(&self, profile: &ProviderProfile) -> bool {
+        if !profile.enabled || !profile.auto_connect {
+            return false;
+        }
+        if profile.kind == ProviderKind::Ollama || self.credentials.has_api_key(&profile.id) {
+            return true;
+        }
+        let lower = profile.base_url.trim().to_ascii_lowercase();
+        let after_scheme = lower
+            .strip_prefix("https://")
+            .or_else(|| lower.strip_prefix("http://"))
+            .unwrap_or(&lower);
+        let authority = after_scheme
+            .split(['/', '?', '#'])
+            .next()
+            .unwrap_or("");
+        let host = if let Some(stripped) = authority.strip_prefix('[') {
+            stripped.split(']').next().unwrap_or("")
+        } else {
+            authority.split(':').next().unwrap_or("")
+        };
+        matches!(host, "127.0.0.1" | "localhost" | "::1") || host.ends_with(".localhost")
     }
 
     /// Resolves which provider & model should handle a request for a given

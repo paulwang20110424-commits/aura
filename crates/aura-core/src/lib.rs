@@ -42,10 +42,11 @@ pub use presence::{
     DesktopNotification, NotificationPreferences, NotificationSeverity, OrbPositionPreset, OrbSize,
 };
 pub use providers::{
-    default_providers, validate_provider_headers, validate_providers, CapabilitySource,
-    CategoryRoute, ModelCategory, ModelRoutingConfig, ProviderCapabilities, ProviderConfigError,
-    ProviderHeader, ProviderKind, ProviderProfile, StreamingConfig, StreamingProtocol,
-    DEFAULT_PROVIDER_TIMEOUT_MS, MAX_PROVIDER_TIMEOUT_MS, MIN_PROVIDER_TIMEOUT_MS,
+    default_providers, normalize_provider_base_url, validate_provider_headers, validate_providers,
+    validate_website_url, CapabilitySource, CategoryRoute, ModelCategory, ModelRoutingConfig,
+    ProviderCapabilities, ProviderConfigError, ProviderHeader, ProviderKind, ProviderProfile,
+    StreamingConfig, StreamingProtocol, DEFAULT_PROVIDER_TIMEOUT_MS, MAX_PROVIDER_TIMEOUT_MS,
+    MIN_PROVIDER_TIMEOUT_MS,
 };
 pub use settings::{
     AccentPreset, AuraSettings, MemoryPreferences, SafetyPolicyTier, SettingsError, SettingsStore,

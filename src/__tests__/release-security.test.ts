@@ -26,7 +26,7 @@ describe('Phase 10 — Release, Packaging & Security Audit', () => {
       };
     }>('src-tauri/tauri.conf.json');
 
-    expect(conf.version).toBe('1.0.0');
+    expect(conf.version).toBe('1.1.0');
     expect(conf.version).toMatch(/^\d+\.\d+\.\d+$/); // Numeric X.Y.Z required by WiX MSI
 
     const csp = conf.app.security.csp;
@@ -93,17 +93,17 @@ describe('Phase 10 — Release, Packaging & Security Audit', () => {
     expect(privileged.permissions).toContain('autostart:allow-enable');
   });
 
-  it('maintains 1.0.0 version parity across all workspace manifests', () => {
-    expect(readJson<{ version: string }>('package.json').version).toBe('1.0.0');
-    expect(readJson<{ version: string }>('src-tauri/tauri.conf.json').version).toBe('1.0.0');
+  it('maintains 1.1.0 version parity across all workspace manifests', () => {
+    expect(readJson<{ version: string }>('package.json').version).toBe('1.1.0');
+    expect(readJson<{ version: string }>('src-tauri/tauri.conf.json').version).toBe('1.1.0');
     expect(readJson<{ version: string }>('packages/aura-plugin-sdk/package.json').version).toBe(
-      '1.0.0',
+      '1.1.0',
     );
-    expect(readJson<{ version: string }>('mobile/package.json').version).toBe('1.0.0');
-    expect(readJson<{ expo: { version: string } }>('mobile/app.json').expo.version).toBe('1.0.0');
+    expect(readJson<{ version: string }>('mobile/package.json').version).toBe('1.1.0');
+    expect(readJson<{ expo: { version: string } }>('mobile/app.json').expo.version).toBe('1.1.0');
 
     const cargoToml = readText('Cargo.toml');
-    expect(cargoToml).toMatch(/\[workspace\.package\][\s\S]*version\s*=\s*"1\.0\.0"/);
+    expect(cargoToml).toMatch(/\[workspace\.package\][\s\S]*version\s*=\s*"1\.1\.0"/);
     expect(cargoToml).toContain('[profile.release]');
   });
 
@@ -130,6 +130,7 @@ describe('Phase 10 — Release, Packaging & Security Audit', () => {
       'docs/API_REFERENCE.md',
       'docs/PLUGIN_DEVELOPMENT.md',
       'docs/RELEASE_NOTES_v1.0.0.md',
+      'docs/RELEASE_NOTES_v1.1.0.md',
       'docs/RELEASE_VALIDATION_CHECKLIST.md',
     ];
     for (const doc of requiredDocs) {

@@ -88,6 +88,7 @@ export interface ProviderProfile {
   id: string;
   name: string;
   kind: ProviderKind;
+  website_url?: string | null;
   base_url: string;
   default_model: string;
   category_models: Partial<Record<ModelCategory, string>>;
@@ -96,6 +97,7 @@ export interface ProviderProfile {
   streaming: StreamingConfig;
   options: Record<string, string | number | boolean | null>;
   capabilities: ProviderCapabilities;
+  auto_connect?: boolean;
   enabled: boolean;
 }
 
@@ -1319,6 +1321,7 @@ export const DEFAULT_SETTINGS: AuraSettings = {
       id: 'ollama-local',
       name: 'Ollama (Local)',
       kind: 'ollama',
+      website_url: 'https://ollama.com',
       base_url: 'http://127.0.0.1:11434',
       default_model: 'qwen3:4b',
       category_models: {
@@ -1341,12 +1344,14 @@ export const DEFAULT_SETTINGS: AuraSettings = {
         supports_usage_reporting: true,
         source: 'preset',
       },
+      auto_connect: true,
       enabled: true,
     },
     {
       id: 'openai',
       name: 'OpenAI',
       kind: 'openai',
+      website_url: 'https://platform.openai.com',
       base_url: 'https://api.openai.com/v1',
       default_model: 'gpt-4.1',
       category_models: {
@@ -1380,12 +1385,14 @@ export const DEFAULT_SETTINGS: AuraSettings = {
         supports_usage_reporting: true,
         source: 'preset',
       },
+      auto_connect: true,
       enabled: false,
     },
     {
       id: 'anthropic',
       name: 'Anthropic',
       kind: 'anthropic',
+      website_url: 'https://console.anthropic.com',
       base_url: 'https://api.anthropic.com/v1',
       default_model: 'claude-sonnet-4-20250514',
       category_models: {
@@ -1407,12 +1414,14 @@ export const DEFAULT_SETTINGS: AuraSettings = {
         supports_usage_reporting: true,
         source: 'preset',
       },
+      auto_connect: true,
       enabled: false,
     },
     {
       id: 'gemini',
       name: 'Google Gemini',
       kind: 'gemini',
+      website_url: 'https://aistudio.google.com',
       base_url: 'https://generativelanguage.googleapis.com/v1beta',
       default_model: 'gemini-2.5-pro',
       category_models: {
@@ -1441,12 +1450,14 @@ export const DEFAULT_SETTINGS: AuraSettings = {
         supports_usage_reporting: true,
         source: 'preset',
       },
+      auto_connect: true,
       enabled: false,
     },
     {
       id: 'custom-openai',
       name: 'Custom OpenAI-Compatible',
       kind: 'openai_compatible',
+      website_url: null,
       base_url: 'http://127.0.0.1:8080/v1',
       default_model: 'local-model',
       category_models: {},
@@ -1464,6 +1475,7 @@ export const DEFAULT_SETTINGS: AuraSettings = {
         supports_usage_reporting: false,
         source: 'preset',
       },
+      auto_connect: true,
       enabled: false,
     },
   ],

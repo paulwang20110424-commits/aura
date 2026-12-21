@@ -10,6 +10,10 @@ fn default_timeout_ms() -> u64 {
     DEFAULT_PROVIDER_TIMEOUT_MS
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ProviderConfigError {
     #[error("Provider id cannot be empty.")]
@@ -18,6 +22,8 @@ pub enum ProviderConfigError {
     EmptyName,
     #[error("Provider base URL cannot be empty.")]
     EmptyBaseUrl,
+    #[error("Official website URL must be a valid http:// or https:// URL without credentials or whitespace: {0}")]
+    InvalidWebsiteUrl(String),
     #[error("Provider default model cannot be empty.")]
     EmptyModel,
     #[error("Duplicate provider id: {0}")]
@@ -299,6 +305,62 @@ pub fn validate_provider_headers(headers: &[ProviderHeader]) -> Result<(), Provi
     Ok(())
 }
 
+/// Validates an optional official provider website / console URL.
+/// Returns `Ok(None)` when empty/whitespace, rejecting non-HTTP(S) schemes,
+/// embedded credentials, control characters, whitespace, and shell metacharacters.
+pub fn validate_website_url(raw: &str) -> Result<Option<String>, ProviderConfigError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+
+    let lower = trimmed.to_ascii_lowercase();
+    let rest = if lower.starts_with("https://") {
+        &trimmed[8..]
+    } else if lower.starts_with("http://") {
+        &trimmed[7..]
+    } else {
+        return Err(ProviderConfigError::InvalidWebsiteUrl(trimmed.to_string()));
+    };
+
+    if trimmed.chars().any(|c| {
+        c.is_control()
+            || c.is_whitespace()
+            || matches!(c, '<' | '>' | '"' | '\'' | '`' | '\\' | ';' | '|' | '&' | '$')
+    }) {
+        return Err(ProviderConfigError::InvalidWebsiteUrl(trimmed.to_string()));
+    }
+
+    let authority_end = rest
+        .find(|c| matches!(c, '/' | '?' | '#'))
+        .unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
+    if authority.is_empty() || authority.contains('@') {
+        return Err(ProviderConfigError::InvalidWebsiteUrl(trimmed.to_string()));
+    }
+
+    Ok(Some(trimmed.to_string()))
+}
+
+/// Normalizes a provider API request base URL by trimming whitespace and
+/// trailing slashes. For OpenAI and OpenAI-compatible endpoints, strips common
+/// pasted endpoint suffixes such as `/chat/completions`, `/completions`, or `/models`.
+pub fn normalize_provider_base_url(raw: &str, kind: ProviderKind) -> String {
+    let mut normalized = raw.trim().trim_end_matches('/').to_string();
+    if matches!(kind, ProviderKind::Openai | ProviderKind::OpenaiCompatible) {
+        let lower = normalized.to_ascii_lowercase();
+        for suffix in ["/chat/completions", "/completions", "/models"] {
+            if lower.ends_with(suffix) {
+                let new_len = normalized.len() - suffix.len();
+                normalized.truncate(new_len);
+                normalized = normalized.trim_end_matches('/').to_string();
+                break;
+            }
+        }
+    }
+    normalized
+}
+
 /// Non-secret model provider metadata stored in `settings.json`.
 /// API keys are strictly forbidden here and reside exclusively in OS secure
 /// storage via `aura_providers::credentials::CredentialStore`.
@@ -307,6 +369,8 @@ pub struct ProviderProfile {
     pub id: String,
     pub name: String,
     pub kind: ProviderKind,
+    #[serde(default)]
+    pub website_url: Option<String>,
     pub base_url: String,
     pub default_model: String,
     #[serde(default)]
@@ -321,6 +385,8 @@ pub struct ProviderProfile {
     pub options: BTreeMap<String, serde_json::Value>,
     #[serde(default)]
     pub capabilities: ProviderCapabilities,
+    #[serde(default = "default_true")]
+    pub auto_connect: bool,
     pub enabled: bool,
 }
 
@@ -346,6 +412,9 @@ impl ProviderProfile {
         }
         if self.name.trim().is_empty() {
             return Err(ProviderConfigError::EmptyName);
+        }
+        if let Some(ref url) = self.website_url {
+            validate_website_url(url)?;
         }
         if self.base_url.trim().is_empty() {
             return Err(ProviderConfigError::EmptyBaseUrl);
@@ -500,6 +569,7 @@ pub fn default_providers() -> Vec<ProviderProfile> {
             id: "ollama-local".to_string(),
             name: "Ollama (Local)".to_string(),
             kind: ProviderKind::Ollama,
+            website_url: Some("https://ollama.com".to_string()),
             base_url: "http://127.0.0.1:11434".to_string(),
             default_model: "qwen3:4b".to_string(),
             category_models: ollama_models,
@@ -511,12 +581,14 @@ pub fn default_providers() -> Vec<ProviderProfile> {
             },
             options: BTreeMap::new(),
             capabilities: ProviderCapabilities::default_for_kind(ProviderKind::Ollama),
+            auto_connect: true,
             enabled: true,
         },
         ProviderProfile {
             id: "openai".to_string(),
             name: "OpenAI".to_string(),
             kind: ProviderKind::Openai,
+            website_url: Some("https://platform.openai.com".to_string()),
             base_url: "https://api.openai.com/v1".to_string(),
             default_model: "gpt-4.1".to_string(),
             category_models: openai_models,
@@ -528,12 +600,14 @@ pub fn default_providers() -> Vec<ProviderProfile> {
             },
             options: BTreeMap::new(),
             capabilities: ProviderCapabilities::default_for_kind(ProviderKind::Openai),
+            auto_connect: true,
             enabled: false,
         },
         ProviderProfile {
             id: "anthropic".to_string(),
             name: "Anthropic".to_string(),
             kind: ProviderKind::Anthropic,
+            website_url: Some("https://console.anthropic.com".to_string()),
             base_url: "https://api.anthropic.com/v1".to_string(),
             default_model: "claude-sonnet-4-20250514".to_string(),
             category_models: anthropic_models,
@@ -545,12 +619,14 @@ pub fn default_providers() -> Vec<ProviderProfile> {
             },
             options: anthropic_options,
             capabilities: ProviderCapabilities::default_for_kind(ProviderKind::Anthropic),
+            auto_connect: true,
             enabled: false,
         },
         ProviderProfile {
             id: "gemini".to_string(),
             name: "Google Gemini".to_string(),
             kind: ProviderKind::Gemini,
+            website_url: Some("https://aistudio.google.com".to_string()),
             base_url: "https://generativelanguage.googleapis.com/v1beta".to_string(),
             default_model: "gemini-2.5-pro".to_string(),
             category_models: gemini_models,
@@ -562,12 +638,14 @@ pub fn default_providers() -> Vec<ProviderProfile> {
             },
             options: BTreeMap::new(),
             capabilities: ProviderCapabilities::default_for_kind(ProviderKind::Gemini),
+            auto_connect: true,
             enabled: false,
         },
         ProviderProfile {
             id: "custom-openai".to_string(),
             name: "Custom OpenAI-Compatible".to_string(),
             kind: ProviderKind::OpenaiCompatible,
+            website_url: None,
             base_url: "http://127.0.0.1:8080/v1".to_string(),
             default_model: "local-model".to_string(),
             category_models: BTreeMap::new(),
@@ -579,6 +657,7 @@ pub fn default_providers() -> Vec<ProviderProfile> {
             },
             options: BTreeMap::new(),
             capabilities: ProviderCapabilities::default_for_kind(ProviderKind::OpenaiCompatible),
+            auto_connect: true,
             enabled: false,
         },
     ]
@@ -636,5 +715,75 @@ mod tests {
     #[test]
     fn all_seven_categories_present() {
         assert_eq!(ModelCategory::all().len(), 7);
+    }
+
+    #[test]
+    fn validates_website_url_and_blocks_unsafe_schemes() {
+        assert_eq!(
+            validate_website_url("  https://deepseek.com/platform  ").unwrap(),
+            Some("https://deepseek.com/platform".to_string())
+        );
+        assert_eq!(validate_website_url("   ").unwrap(), None);
+        assert!(matches!(
+            validate_website_url("javascript:alert(1)"),
+            Err(ProviderConfigError::InvalidWebsiteUrl(_))
+        ));
+        assert!(matches!(
+            validate_website_url("file:///etc/passwd"),
+            Err(ProviderConfigError::InvalidWebsiteUrl(_))
+        ));
+        assert!(matches!(
+            validate_website_url("https://user:pass@example.com"),
+            Err(ProviderConfigError::InvalidWebsiteUrl(_))
+        ));
+        assert!(matches!(
+            validate_website_url("https://example.com/a b"),
+            Err(ProviderConfigError::InvalidWebsiteUrl(_))
+        ));
+        assert!(matches!(
+            validate_website_url("https://example.com/\nfoo"),
+            Err(ProviderConfigError::InvalidWebsiteUrl(_))
+        ));
+    }
+
+    #[test]
+    fn normalizes_openai_chat_completions_suffix() {
+        assert_eq!(
+            normalize_provider_base_url(
+                " https://api.deepseek.com/v1/chat/completions/ ",
+                ProviderKind::OpenaiCompatible
+            ),
+            "https://api.deepseek.com/v1"
+        );
+        assert_eq!(
+            normalize_provider_base_url(
+                "https://api.openai.com/v1/models",
+                ProviderKind::Openai
+            ),
+            "https://api.openai.com/v1"
+        );
+        assert_eq!(
+            normalize_provider_base_url(
+                "https://example.com/custom/chat/completions///",
+                ProviderKind::CustomHttp
+            ),
+            "https://example.com/custom/chat/completions"
+        );
+    }
+
+    #[test]
+    fn deserializes_legacy_provider_profile_with_defaults() {
+        let legacy = serde_json::json!({
+            "id": "legacy-openai",
+            "name": "Legacy OpenAI",
+            "kind": "openai_compatible",
+            "base_url": "https://api.example.com/v1",
+            "default_model": "gpt-4o-mini",
+            "enabled": true
+        });
+        let profile: ProviderProfile =
+            serde_json::from_value(legacy).expect("deserialize legacy profile");
+        assert_eq!(profile.website_url, None);
+        assert!(profile.auto_connect);
     }
 }

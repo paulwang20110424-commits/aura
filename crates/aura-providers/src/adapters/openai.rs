@@ -5,7 +5,7 @@ use crate::types::{
     ProviderError, StreamChunk, TokenUsage,
 };
 use async_trait::async_trait;
-use aura_core::{ProviderProfile, StreamingProtocol};
+use aura_core::{normalize_provider_base_url, ProviderProfile, StreamingProtocol};
 use futures_util::StreamExt;
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE};
 use serde_json::{json, Value};
@@ -57,7 +57,8 @@ impl ProviderAdapter for OpenAiAdapter {
             }
         };
 
-        let url = join_url(&profile.base_url, "models");
+        let base_url = normalize_provider_base_url(&profile.base_url, profile.kind);
+        let url = join_url(&base_url, "models");
         match client.get(&url).headers(headers).send().await {
             Ok(resp) => {
                 let status = resp.status();
@@ -87,6 +88,76 @@ impl ProviderAdapter for OpenAiAdapter {
                         error_detail: None,
                         discovered_models,
                         tested_at_ms: now_unix_ms(),
+                    }
+                } else if matches!(status.as_u16(), 404 | 405) {
+                    // Some OpenAI-compatible gateways omit GET /models; probe chat/completions directly.
+                    let probe_headers = match build_headers(profile, api_key) {
+                        Ok(h) => h,
+                        Err(err) => {
+                            return ConnectionTestResult {
+                                provider_id: profile.id.clone(),
+                                ok: false,
+                                status_code: Some(status.as_u16()),
+                                latency_ms,
+                                message: "Invalid request headers".to_string(),
+                                error_detail: Some(err.to_string()),
+                                discovered_models: Vec::new(),
+                                tested_at_ms: now_unix_ms(),
+                            };
+                        }
+                    };
+                    let chat_url = join_url(&base_url, "chat/completions");
+                    let probe_payload = json!({
+                        "model": profile.default_model,
+                        "messages": [{ "role": "user", "content": "hi" }],
+                        "max_tokens": 1,
+                        "stream": false
+                    });
+                    match client
+                        .post(&chat_url)
+                        .headers(probe_headers)
+                        .json(&probe_payload)
+                        .send()
+                        .await
+                    {
+                        Ok(chat_resp) => {
+                            let chat_status = chat_resp.status();
+                            let chat_latency = started.elapsed().as_millis() as u64;
+                            let chat_body = chat_resp.text().await.unwrap_or_default();
+                            if chat_status.is_success() {
+                                ConnectionTestResult {
+                                    provider_id: profile.id.clone(),
+                                    ok: true,
+                                    status_code: Some(chat_status.as_u16()),
+                                    latency_ms: chat_latency,
+                                    message: "Connected (verified via chat/completions).".to_string(),
+                                    error_detail: None,
+                                    discovered_models: Vec::new(),
+                                    tested_at_ms: now_unix_ms(),
+                                }
+                            } else {
+                                ConnectionTestResult {
+                                    provider_id: profile.id.clone(),
+                                    ok: false,
+                                    status_code: Some(chat_status.as_u16()),
+                                    latency_ms: chat_latency,
+                                    message: format!("Endpoint returned HTTP {}", chat_status.as_u16()),
+                                    error_detail: Some(sanitize_error_body(&chat_body, api_key)),
+                                    discovered_models: Vec::new(),
+                                    tested_at_ms: now_unix_ms(),
+                                }
+                            }
+                        }
+                        Err(err) => ConnectionTestResult {
+                            provider_id: profile.id.clone(),
+                            ok: false,
+                            status_code: Some(status.as_u16()),
+                            latency_ms: started.elapsed().as_millis() as u64,
+                            message: "Connection failed".to_string(),
+                            error_detail: Some(sanitize_error_body(&err.to_string(), api_key)),
+                            discovered_models: Vec::new(),
+                            tested_at_ms: now_unix_ms(),
+                        },
                     }
                 } else {
                     ConnectionTestResult {
@@ -173,7 +244,8 @@ impl ProviderAdapter for OpenAiAdapter {
             payload["stream_options"] = json!({ "include_usage": true });
         }
 
-        let url = join_url(&profile.base_url, "chat/completions");
+        let base_url = normalize_provider_base_url(&profile.base_url, profile.kind);
+        let url = join_url(&base_url, "chat/completions");
         let resp = client
             .post(&url)
             .headers(headers)

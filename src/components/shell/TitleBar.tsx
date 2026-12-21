@@ -3,6 +3,7 @@ import {
   Bell,
   Camera,
   Copy,
+  Cpu,
   EyeOff,
   Mic,
   MicOff,
@@ -38,6 +39,7 @@ interface TitleBarProps {
   taskStatus: TaskStatus;
   emergencyStopActive: boolean;
   notifications: DesktopNotification[];
+  connectedProviderName: string | null;
   isMac: boolean;
   isMaximized: boolean;
   isTauri: boolean;
@@ -68,6 +70,7 @@ export function TitleBar({
   taskStatus,
   emergencyStopActive,
   notifications,
+  connectedProviderName,
   isMac,
   isMaximized,
   isTauri,
@@ -153,6 +156,39 @@ export function TitleBar({
             <span>{emergencyStopActive ? 'Stopped' : 'Emergency Stop'}</span>
           </button>
         )}
+
+        {/* Live AI Provider connection status pill */}
+        <button
+          type="button"
+          onClick={() => onNavigate('providers')}
+          aria-label={
+            connectedProviderName
+              ? `Connected to ${connectedProviderName}. Open Model Hub.`
+              : 'No AI provider connected. Open Model Hub.'
+          }
+          title={
+            connectedProviderName
+              ? `Connected: ${connectedProviderName} (click to manage providers)`
+              : 'Click to add or auto-connect an AI provider'
+          }
+          className={cn(
+            'hidden sm:inline-flex h-7.5 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors cursor-pointer',
+            connectedProviderName
+              ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-200 hover:bg-emerald-500/20'
+              : 'border-amber-500/35 bg-amber-500/12 text-amber-800 dark:text-amber-200 hover:bg-amber-500/20',
+          )}
+        >
+          <span
+            className={cn(
+              'h-1.5 w-1.5 rounded-full',
+              connectedProviderName ? 'bg-emerald-500' : 'bg-amber-500',
+            )}
+          />
+          <Cpu className="h-3.5 w-3.5" />
+          <span className="max-w-[130px] truncate">
+            {connectedProviderName ?? 'Connect AI'}
+          </span>
+        </button>
 
         {/* Always-visible microphone indicator & global kill switch */}
         <button

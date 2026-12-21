@@ -4,8 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { MainApp } from '@/windows/MainApp';
 import { auraIpc } from '@/lib/ipc';
 import {
+  normalizeProviderBaseUrlClient,
   validateCustomHeadersClient,
   validateProviderEndpointUrl,
+  validateWebsiteUrlClient,
 } from '@/features/providers/providerPresets';
 
 describe('AURA Phase 2 Model Hub', () => {
@@ -148,4 +150,73 @@ describe('AURA Phase 2 Model Hub', () => {
       }),
     ).rejects.toThrow(/Tauri 2 Rust backend/i);
   });
+
+  it('validates official website URLs, normalizes pasted API URLs, and supports Quick Presets with auto-connect', async () => {
+    expect(validateWebsiteUrlClient('https://platform.deepseek.com')).toBeNull();
+    expect(validateWebsiteUrlClient('')).toBeNull();
+    expect(validateWebsiteUrlClient('javascript:alert(1)')).toMatch(/https/i);
+    expect(validateWebsiteUrlClient('file:///etc/passwd')).toMatch(/https/i);
+    expect(validateWebsiteUrlClient('https://user:pass@example.com')).toMatch(/credentials/i);
+
+    expect(
+      normalizeProviderBaseUrlClient(
+        ' https://api.deepseek.com/v1/chat/completions/ ',
+        'openai_compatible',
+      ),
+    ).toBe('https://api.deepseek.com/v1');
+    expect(
+      normalizeProviderBaseUrlClient('https://api.openai.com/v1/models', 'openai'),
+    ).toBe('https://api.openai.com/v1');
+    expect(
+      normalizeProviderBaseUrlClient(
+        'https://example.com/custom/chat/completions/',
+        'custom_http',
+      ),
+    ).toBe('https://example.com/custom/chat/completions');
+
+    const user = userEvent.setup();
+    render(<MainApp />);
+
+    const sidebar = await screen.findByRole('complementary', { name: /primary navigation/i });
+    await user.click(within(sidebar).getByRole('button', { name: /^Model Providers/ }));
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Model Hub' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Add Provider$/i }));
+    const dialog = screen.getByRole('dialog');
+
+    // One-click Quick Preset fills website, API base URL, and model
+    await user.click(within(dialog).getByRole('button', { name: 'DeepSeek' }));
+    expect(within(dialog).getByLabelText(/Official website URL/i)).toHaveValue(
+      'https://platform.deepseek.com',
+    );
+    expect(within(dialog).getByLabelText(/API base URL/i)).toHaveValue(
+      'https://api.deepseek.com/v1',
+    );
+    expect(within(dialog).getByLabelText(/Default model identifier/i)).toHaveValue(
+      'deepseek-chat',
+    );
+
+    // Override with pasted /chat/completions suffix + custom website URL + API Key
+    const websiteInput = within(dialog).getByLabelText(/Official website URL/i);
+    await user.clear(websiteInput);
+    await user.type(websiteInput, 'https://platform.deepseek.com/api_keys');
+    const urlInput = within(dialog).getByLabelText(/API base URL/i);
+    await user.clear(urlInput);
+    await user.type(urlInput, 'https://api.deepseek.com/v1/chat/completions');
+    const secret = 'sk-ds-auto-connect-secret-4321';
+    await user.type(within(dialog).getByLabelText(/^API Key \(/i), secret);
+
+    await user.click(within(dialog).getByRole('button', { name: /^Add Provider$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 3, name: 'DeepSeek' })).toBeInTheDocument();
+    });
+
+    // Website link button renders on card, base URL normalized, key never leaked
+    expect(screen.getByRole('button', { name: 'Open DeepSeek website' })).toBeInTheDocument();
+    expect(screen.getByText('https://api.deepseek.com/v1')).toBeInTheDocument();
+    expect(window.localStorage.getItem('aura.preview.settings.v10') ?? '').not.toContain(secret);
+    expect(document.body.textContent ?? '').not.toContain(secret);
+  }, 30000);
 });

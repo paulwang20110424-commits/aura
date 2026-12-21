@@ -3,10 +3,13 @@ import {
   AlertCircle,
   CheckCircle2,
   Cpu,
+  ExternalLink,
+  Globe,
   KeyRound,
   Pencil,
   PlugZap,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
@@ -17,6 +20,7 @@ import type {
   ProviderRuntimeStatus,
   UsageSummary,
 } from '@/types/aura';
+import { auraIpc } from '@/lib/ipc';
 import { PROVIDER_KIND_META } from './providerPresets';
 import { ProviderEditorDialog } from './ProviderEditorDialog';
 import { ModelRoutingPanel } from './ModelRoutingPanel';
@@ -38,6 +42,7 @@ interface ModelProvidersViewProps {
   onDeleteProvider: (providerId: string) => Promise<void>;
   onClearProviderApiKey: (providerId: string) => Promise<void>;
   onTestProvider: (providerId: string) => Promise<void>;
+  onAutoConnectAll: () => Promise<void>;
   onUpdateRouting: (routing: ModelRoutingConfig) => void;
   onResetUsage: () => void;
 }
@@ -51,6 +56,7 @@ export function ModelProvidersView({
   onDeleteProvider,
   onClearProviderApiKey,
   onTestProvider,
+  onAutoConnectAll,
   onUpdateRouting,
   onResetUsage,
 }: ModelProvidersViewProps) {
@@ -58,6 +64,18 @@ export function ModelProvidersView({
   const [editingStatus, setEditingStatus] = useState<ProviderRuntimeStatus | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProviderProfile | null>(null);
   const [testingId, setTestingId] = useState<string | null>(null);
+  const [autoConnecting, setAutoConnecting] = useState(false);
+
+  const connectedCount = providerStatuses.filter((s) => s.last_test?.ok).length;
+
+  const handleAutoConnectAll = async () => {
+    setAutoConnecting(true);
+    try {
+      await onAutoConnectAll();
+    } finally {
+      setAutoConnecting(false);
+    }
+  };
 
   const openAdd = () => {
     setEditingStatus(null);
@@ -109,17 +127,31 @@ export function ModelProvidersView({
               <h2 className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--fg-primary)]">
                 Model Hub
               </h2>
-              <Badge variant="accent">Phase 2 Active</Badge>
+              <Badge variant={connectedCount > 0 ? 'success' : 'neutral'}>
+                {connectedCount > 0
+                  ? `${connectedCount} Connected`
+                  : 'Ready to Connect'}
+              </Badge>
             </div>
             <p className="mt-1 max-w-2xl text-[13.5px] leading-relaxed text-[var(--fg-secondary)]">
-              Connect OpenAI, Anthropic, Google Gemini, Ollama, OpenAI-compatible services, or custom HTTP endpoints with OS keychain credential isolation and SSRF protection.
+              Add any provider with its official website link, API Key, and API request URL. AURA automatically connects on save and startup with OS keychain isolation and SSRF protection.
             </p>
           </div>
         </div>
-        <Button onClick={openAdd} className="shrink-0">
-          <Plus className="h-4 w-4" />
-          Add Provider
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button
+            variant="secondary"
+            disabled={autoConnecting}
+            onClick={() => void handleAutoConnectAll()}
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', autoConnecting && 'animate-spin')} />
+            {autoConnecting ? 'Connecting…' : 'Auto-Connect All'}
+          </Button>
+          <Button onClick={openAdd}>
+            <Plus className="h-4 w-4" />
+            Add Provider
+          </Button>
+        </div>
       </div>
 
       <Card className="flex items-start gap-3 bg-[var(--bg-subtle)]/70 p-3.5 shadow-none">
@@ -170,6 +202,12 @@ export function ModelProvidersView({
                           {profile.name}
                         </h3>
                         {isActive && <Badge variant="accent">Default</Badge>}
+                        {test?.ok && (
+                          <Badge variant="success">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Connected · {test.latency_ms} ms
+                          </Badge>
+                        )}
                         <Badge variant="neutral">
                           {PROVIDER_KIND_META[profile.kind]?.label ?? profile.kind}
                         </Badge>
@@ -183,9 +221,30 @@ export function ModelProvidersView({
                             <Badge variant="warning">No key stored</Badge>
                           )
                         )}
+                        {profile.auto_connect !== false && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10.5px] text-[var(--fg-tertiary)]">
+                            Auto-connect
+                          </span>
+                        )}
                       </div>
 
-                      <div className="flex flex-wrap gap-x-4 gap-y-0.5 font-mono text-[11.5px] text-[var(--fg-secondary)]">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11.5px] text-[var(--fg-secondary)]">
+                        {profile.website_url && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void auraIpc.openExternalUrl(profile.website_url!);
+                            }}
+                            aria-label={`Open ${profile.name} website`}
+                            className="inline-flex items-center gap-1 font-sans text-[11.5px] font-medium text-[var(--accent)] hover:underline cursor-pointer"
+                          >
+                            <Globe className="h-3 w-3" />
+                            <span className="max-w-[200px] truncate">
+                              {profile.website_url.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
+                            </span>
+                            <ExternalLink className="h-2.5 w-2.5 opacity-80" />
+                          </button>
+                        )}
                         <span className="truncate">{profile.base_url}</span>
                         <span className="text-[var(--fg-tertiary)]">
                           model: {profile.default_model}

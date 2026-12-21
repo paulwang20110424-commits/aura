@@ -94,6 +94,8 @@ pub fn run() {
             commands::delete_provider,
             commands::clear_provider_api_key,
             commands::test_provider_connection,
+            commands::auto_connect_providers,
+            commands::open_external_url,
             commands::update_model_routing,
             commands::get_usage_summary,
             commands::reset_usage_summary,
@@ -233,6 +235,12 @@ pub fn run() {
             }
 
             windows::emit_runtime_snapshot(handle);
+
+            // Auto-connect configured providers in the background on startup.
+            let startup_handle = handle.clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = commands::run_auto_connect_all(&startup_handle).await;
+            });
             Ok(())
         });
 

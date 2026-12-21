@@ -2,6 +2,21 @@
 
 All notable changes to Project AURA are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] — 2026-12-21
+
+### Added
+- Optional `website_url` (official provider website / console link) and `auto_connect` (default `true`) fields on `ProviderProfile` (`aura-core`), backward-compatible with existing `settings.json` files.
+- Pure-Rust URL helpers `validate_website_url()` and `normalize_provider_base_url()` in `aura-core` (re-exported in `aura_core`), mirrored on the frontend in `providerPresets.ts`.
+- Safe `open_external_url` Tauri command restricted strictly to validated `http://`/`https://` URLs with no embedded credentials or shell metacharacters.
+- Automatic connection engine: `upsert_provider` now auto-connects immediately on save, `run_auto_connect_all` probes eligible enabled providers concurrently on app startup, and `auto_connect_providers` powers one-click reconnection from the UI.
+- Resilient `OpenAiAdapter::test_connection` fallback to a minimal `POST /chat/completions` probe when custom gateways return HTTP `404`/`405` on `GET /models`.
+- 11 one-click Quick Setup Presets (`DeepSeek`, `OpenRouter`, `SiliconFlow`, `Moonshot / Kimi`, `Zhipu GLM`, `OpenAI`, `Anthropic`, `Google Gemini`, `Groq`, `Ollama`, `LM Studio`) in `ProviderEditorDialog`.
+- Live AI connection status pill in `TitleBar`, live status banner/CTAs in `HomeView` and `AssistantView`, and clickable website links + `Auto-Connect All` button in `ModelProvidersView`.
+
+### Changed
+- Removed stale Phase 1 / Phase 2 development badges and copy from `HomeView` and `ModelProvidersView`.
+- Bumped workspace version parity to `1.1.0` across all manifests, `Sidebar`, `README.md`, `README_ZH.md`, and `.github/workflows/release.yml`.
+
 ## [Unreleased] — Phase 11 (Always-Available Desktop Assistant)
 
 ### Added

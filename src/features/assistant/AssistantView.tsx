@@ -1,22 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowUp, Cpu, Sparkles } from 'lucide-react';
+import { AlertCircle, ArrowUp, Cpu, RefreshCw, Sparkles } from 'lucide-react';
 import type {
   AuraSettings,
   ChatMessage,
   InferenceResponse,
   ModelCategory,
   NavSectionId,
+  ProviderRuntimeStatus,
   TokenUsage,
 } from '@/types/aura';
 import { auraIpc } from '@/lib/ipc';
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
 interface AssistantViewProps {
   settings: AuraSettings;
+  providerStatuses: ProviderRuntimeStatus[];
   isTauri: boolean;
   onNavigate: (section: NavSectionId) => void;
+  onAutoConnectAll: () => Promise<void>;
   onUsageUpdated: () => void;
 }
 
@@ -36,8 +40,10 @@ interface DisplayedTurn {
 
 export function AssistantView({
   settings,
+  providerStatuses,
   isTauri,
   onNavigate,
+  onAutoConnectAll,
   onUsageUpdated,
 }: AssistantViewProps) {
   const [category, setCategory] = useState<ModelCategory>('general_text');
@@ -46,6 +52,7 @@ export function AssistantView({
   const [turns, setTurns] = useState<DisplayedTurn[]>([]);
   const [streamingText, setStreamingText] = useState('');
   const [sending, setSending] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const activeReqIdRef = useRef<string | null>(null);
 
@@ -53,9 +60,21 @@ export function AssistantView({
   const resolvedProviderId =
     providerOverride || route?.provider_id || settings.active_provider_id;
   const resolvedProvider = settings.providers.find((p) => p.id === resolvedProviderId);
+  const resolvedStatus = providerStatuses.find((s) => s.profile.id === resolvedProviderId);
+  const isResolvedConnected = Boolean(resolvedStatus?.last_test?.ok);
   const resolvedModel = providerOverride
     ? resolvedProvider?.category_models[category] || resolvedProvider?.default_model
     : route?.model || resolvedProvider?.default_model;
+
+  const handleQuickConnect = async () => {
+    setConnecting(true);
+    setError(null);
+    try {
+      await onAutoConnectAll();
+    } finally {
+      setConnecting(false);
+    }
+  };
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
@@ -237,6 +256,36 @@ export function AssistantView({
       {!isTauri && (
         <Card className="bg-[var(--bg-subtle)]/70 p-3.5 shadow-none text-[12px] text-[var(--fg-secondary)]">
           Live inference executes inside the Rust <code className="font-mono">aura-providers</code> backend so credentials never enter browser DevTools. Build and launch the Tauri desktop binary to stream real model responses.
+        </Card>
+      )}
+
+      {isTauri && !isResolvedConnected && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 border-amber-500/30 bg-amber-500/8 p-3.5 shadow-none text-[12px] text-[var(--fg-primary)]">
+          <div className="space-y-0.5">
+            <div className="font-medium">
+              {resolvedProvider
+                ? `${resolvedProvider.name} is not connected yet`
+                : 'No AI provider configured'}
+            </div>
+            <p className="text-[11.5px] text-[var(--fg-secondary)]">
+              Add your provider website URL, API Key, and API request URL in Model Hub — AURA will connect automatically.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={connecting}
+              onClick={() => void handleQuickConnect()}
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', connecting && 'animate-spin')} />
+              {connecting ? 'Connecting…' : 'Auto-Connect'}
+            </Button>
+            <Button size="sm" onClick={() => onNavigate('providers')}>
+              <Cpu className="h-3.5 w-3.5" />
+              Configure Provider
+            </Button>
+          </div>
         </Card>
       )}
 

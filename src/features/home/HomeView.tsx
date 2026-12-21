@@ -1,12 +1,15 @@
+import { useState } from 'react';
 import {
   Activity,
   ArrowUpRight,
+  CheckCircle2,
   Cpu,
   Eye,
   Keyboard,
   Mic,
   Orbit,
   Power,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -16,6 +19,7 @@ import {
   type AssistantMode,
   type AuraSettings,
   type NavSectionId,
+  type ProviderRuntimeStatus,
   type RuntimeSnapshot,
 } from '@/types/aura';
 import { cn, formatShortcutDisplay } from '@/lib/utils';
@@ -27,25 +31,46 @@ import { AuraOrbMark } from '@/components/shell/AuraOrbMark';
 interface HomeViewProps {
   settings: AuraSettings;
   snapshot: RuntimeSnapshot;
+  providerStatuses: ProviderRuntimeStatus[];
   isMac: boolean;
   onNavigate: (section: NavSectionId) => void;
   onToggleOrb: () => void;
   onSetOrbPinned: (pinned: boolean) => void;
   onSetMode: (mode: AssistantMode) => void;
+  onAutoConnectAll: () => Promise<void>;
 }
 
 export function HomeView({
   settings,
   snapshot,
+  providerStatuses,
   isMac,
   onNavigate,
   onToggleOrb,
   onSetOrbPinned,
   onSetMode,
+  onAutoConnectAll,
 }: HomeViewProps) {
+  const [connecting, setConnecting] = useState(false);
   const activeProvider = settings.providers.find(
     (p) => p.id === settings.active_provider_id,
   );
+  const activeStatus = providerStatuses.find(
+    (s) => s.profile.id === settings.active_provider_id,
+  );
+  const connectedStatus =
+    (activeStatus?.last_test?.ok ? activeStatus : null) ??
+    providerStatuses.find((s) => s.last_test?.ok) ??
+    null;
+
+  const handleAutoConnect = async () => {
+    setConnecting(true);
+    try {
+      await onAutoConnectAll();
+    } finally {
+      setConnecting(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -67,19 +92,47 @@ export function HomeView({
                 <h2 className="text-[26px] font-semibold tracking-[-0.03em] text-[var(--fg-primary)]">
                   AURA Desktop
                 </h2>
-                <Badge variant="accent">Phase 2 — Model Hub</Badge>
+                <Badge variant="accent">v1.1.0</Badge>
+                <Badge variant={connectedStatus ? 'success' : 'warning'}>
+                  {connectedStatus ? (
+                    <>
+                      <CheckCircle2 className="h-3 w-3" />
+                      Connected · {connectedStatus.profile.name}
+                    </>
+                  ) : (
+                    'Not Connected'
+                  )}
+                </Badge>
               </div>
               <p className="max-w-lg text-[13.5px] leading-relaxed text-[var(--fg-secondary)]">
                 Native Tauri 2 shell running on{' '}
                 <span className="font-medium text-[var(--fg-primary)]">
                   {snapshot.platform.os} ({snapshot.platform.arch})
                 </span>
-                . Configure global shortcuts, floating orb pinning, background tray behavior, and provider profiles below.
+                . Add any AI provider URL and API key to auto-connect voice, vision, computer control, and autonomous agents.
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Button onClick={() => onNavigate('settings')}>
-                  Configure Desktop Shell
-                </Button>
+                {connectedStatus ? (
+                  <Button onClick={() => onNavigate('assistant')}>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Open Assistant
+                  </Button>
+                ) : (
+                  <Button onClick={() => onNavigate('providers')}>
+                    <Cpu className="h-3.5 w-3.5" />
+                    Connect AI Provider
+                  </Button>
+                )}
+                {!connectedStatus && (
+                  <Button
+                    variant="secondary"
+                    disabled={connecting}
+                    onClick={() => void handleAutoConnect()}
+                  >
+                    <RefreshCw className={cn('h-3.5 w-3.5', connecting && 'animate-spin')} />
+                    {connecting ? 'Connecting…' : 'Auto-Connect'}
+                  </Button>
+                )}
                 <Button variant="secondary" onClick={onToggleOrb}>
                   <Orbit className="h-3.5 w-3.5" />
                   {snapshot.orb_visible ? 'Hide Floating Orb' : 'Show Floating Orb'}
@@ -161,7 +214,18 @@ export function HomeView({
           </div>
         </Card>
 
-        <Card className="p-4">
+        <Card
+          role="button"
+          tabIndex={0}
+          onClick={() => onNavigate('providers')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onNavigate('providers');
+            }
+          }}
+          className="p-4 cursor-pointer hover:border-[var(--accent)]/45 transition-colors"
+        >
           <div className="flex items-center justify-between text-[var(--fg-tertiary)]">
             <span className="text-[11.5px] font-medium">Active Provider</span>
             <Cpu className="h-4 w-4" />
@@ -170,8 +234,9 @@ export function HomeView({
             {activeProvider?.name ?? 'Unassigned'}
           </div>
           <div className="mt-1 font-mono text-[11px] text-[var(--fg-secondary)] truncate">
-            {activeProvider?.default_model ?? '—'} ·{' '}
-            {Object.keys(settings.model_routing.routes).length}/7 routes
+            {activeStatus?.last_test?.ok
+              ? `Connected · ${activeStatus.last_test.latency_ms} ms`
+              : `${activeProvider?.default_model ?? '—'} · Click to connect`}
           </div>
         </Card>
       </div>
@@ -210,7 +275,7 @@ export function HomeView({
               Workspace Modules
             </CardTitle>
             <CardDescription>
-              Phase 1 delivers the native shell; later phases wire live audio, vision, and agents.
+              Jump directly into voice, vision, computer control, autonomous agents, or provider setup.
             </CardDescription>
           </CardHeader>
           <div className="grid grid-cols-2 gap-2 pt-1">

@@ -545,6 +545,13 @@ export function MainApp() {
     setProviderStatuses(statuses);
   }, []);
 
+  const handleAutoConnectAll = useCallback(async () => {
+    const statuses = await auraIpc.autoConnectProviders();
+    setProviderStatuses(statuses);
+    const freshSettings = await auraIpc.getSettings();
+    setSettings(freshSettings);
+  }, []);
+
   const handleUpdateRouting = useCallback(async (routing: ModelRoutingConfig) => {
     const saved = await auraIpc.updateModelRouting(routing);
     setSettings(saved);
@@ -925,19 +932,23 @@ export function MainApp() {
           <HomeView
             settings={settings}
             snapshot={snapshot}
+            providerStatuses={providerStatuses}
             isMac={isMac}
             onNavigate={setActiveSection}
             onToggleOrb={() => void handleToggleOrb()}
             onSetOrbPinned={(pinned) => void handleSetOrbPinned(pinned)}
             onSetMode={(mode) => void handleSetMode(mode)}
+            onAutoConnectAll={handleAutoConnectAll}
           />
         );
       case 'assistant':
         return (
           <AssistantView
             settings={settings}
+            providerStatuses={providerStatuses}
             isTauri={isTauri}
             onNavigate={setActiveSection}
+            onAutoConnectAll={handleAutoConnectAll}
             onUsageUpdated={() => void refreshModelHub()}
           />
         );
@@ -1047,6 +1058,7 @@ export function MainApp() {
             onDeleteProvider={handleDeleteProvider}
             onClearProviderApiKey={handleClearProviderApiKey}
             onTestProvider={handleTestProvider}
+            onAutoConnectAll={handleAutoConnectAll}
             onUpdateRouting={(routing) => void handleUpdateRouting(routing)}
             onResetUsage={() => void handleResetUsage()}
           />
@@ -1134,6 +1146,13 @@ export function MainApp() {
           taskStatus={taskSnapshot.status}
           emergencyStopActive={taskSnapshot.emergency_stop_active}
           notifications={notifications}
+          connectedProviderName={
+            providerStatuses.find(
+              (s) => s.profile.id === settings.active_provider_id && s.last_test?.ok,
+            )?.profile.name ??
+            providerStatuses.find((s) => s.last_test?.ok)?.profile.name ??
+            null
+          }
           isMac={isMac}
           isMaximized={snapshot.main_maximized}
           isTauri={isTauri}

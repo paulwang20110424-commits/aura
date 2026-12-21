@@ -12,6 +12,7 @@ export const PROVIDER_KIND_META: Record<
   {
     label: string;
     description: string;
+    defaultWebsiteUrl: string | null;
     defaultBaseUrl: string;
     defaultModel: string;
     defaultProtocol: StreamingProtocol;
@@ -21,6 +22,7 @@ export const PROVIDER_KIND_META: Record<
   ollama: {
     label: 'Ollama (Local)',
     description: 'Local inference server running on loopback (no API key required).',
+    defaultWebsiteUrl: 'https://ollama.com',
     defaultBaseUrl: 'http://127.0.0.1:11434',
     defaultModel: 'qwen3:4b',
     defaultProtocol: 'ndjson',
@@ -29,6 +31,7 @@ export const PROVIDER_KIND_META: Record<
   openai: {
     label: 'OpenAI',
     description: 'Official OpenAI API supporting chat, reasoning, vision, audio, and embeddings.',
+    defaultWebsiteUrl: 'https://platform.openai.com',
     defaultBaseUrl: 'https://api.openai.com/v1',
     defaultModel: 'gpt-4.1',
     defaultProtocol: 'sse',
@@ -37,6 +40,7 @@ export const PROVIDER_KIND_META: Record<
   anthropic: {
     label: 'Anthropic',
     description: 'Anthropic Messages API with thinking stream and vision support.',
+    defaultWebsiteUrl: 'https://console.anthropic.com',
     defaultBaseUrl: 'https://api.anthropic.com/v1',
     defaultModel: 'claude-sonnet-4-20250514',
     defaultProtocol: 'sse',
@@ -45,6 +49,7 @@ export const PROVIDER_KIND_META: Record<
   gemini: {
     label: 'Google Gemini',
     description: 'Gemini REST/SSE API authenticated strictly via x-goog-api-key header.',
+    defaultWebsiteUrl: 'https://aistudio.google.com',
     defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     defaultModel: 'gemini-2.5-pro',
     defaultProtocol: 'sse',
@@ -52,21 +57,181 @@ export const PROVIDER_KIND_META: Record<
   },
   openai_compatible: {
     label: 'OpenAI-Compatible',
-    description: 'OpenRouter, vLLM, LM Studio, Together, or self-hosted OpenAI-style endpoints.',
+    description: 'OpenRouter, DeepSeek, SiliconFlow, Moonshot, vLLM, LM Studio, or custom gateways.',
+    defaultWebsiteUrl: 'https://openrouter.ai',
     defaultBaseUrl: 'https://openrouter.ai/api/v1',
-    defaultModel: 'anthropic/claude-sonnet-4',
+    defaultModel: 'openai/gpt-4.1',
     defaultProtocol: 'sse',
     requiresApiKey: true,
   },
   custom_http: {
     label: 'Custom HTTP API',
     description: 'Configurable JSON endpoint with custom auth header and response dot-path.',
+    defaultWebsiteUrl: null,
     defaultBaseUrl: 'https://api.example.com/v1',
     defaultModel: 'custom-model',
     defaultProtocol: 'none',
     requiresApiKey: true,
   },
 };
+
+export interface QuickProviderPreset {
+  id: string;
+  label: string;
+  name: string;
+  kind: ProviderKind;
+  website_url: string;
+  base_url: string;
+  default_model: string;
+  streaming_protocol?: StreamingProtocol;
+  capabilities?: Partial<ProviderCapabilities>;
+}
+
+export const QUICK_PROVIDER_PRESETS: QuickProviderPreset[] = [
+  {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    name: 'DeepSeek',
+    kind: 'openai_compatible',
+    website_url: 'https://platform.deepseek.com',
+    base_url: 'https://api.deepseek.com/v1',
+    default_model: 'deepseek-chat',
+    capabilities: {
+      supported_categories: ['general_text', 'reasoning'],
+      supports_tool_calling: true,
+      supports_json_mode: true,
+      supports_usage_reporting: true,
+      source: 'preset',
+    },
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    name: 'OpenRouter',
+    kind: 'openai_compatible',
+    website_url: 'https://openrouter.ai',
+    base_url: 'https://openrouter.ai/api/v1',
+    default_model: 'openai/gpt-4.1',
+    capabilities: {
+      supported_categories: ['general_text', 'reasoning', 'vision'],
+      supports_tool_calling: true,
+      supports_json_mode: true,
+      supports_vision_input: true,
+      supports_usage_reporting: true,
+      source: 'preset',
+    },
+  },
+  {
+    id: 'siliconflow',
+    label: '硅基流动',
+    name: 'SiliconFlow (硅基流动)',
+    kind: 'openai_compatible',
+    website_url: 'https://cloud.siliconflow.cn',
+    base_url: 'https://api.siliconflow.cn/v1',
+    default_model: 'Qwen/Qwen2.5-72B-Instruct',
+    capabilities: {
+      supported_categories: ['general_text', 'reasoning'],
+      supports_tool_calling: true,
+      supports_usage_reporting: true,
+      source: 'preset',
+    },
+  },
+  {
+    id: 'moonshot',
+    label: 'Kimi',
+    name: 'Moonshot (Kimi)',
+    kind: 'openai_compatible',
+    website_url: 'https://platform.moonshot.cn',
+    base_url: 'https://api.moonshot.cn/v1',
+    default_model: 'moonshot-v1-8k',
+    capabilities: {
+      supported_categories: ['general_text'],
+      supports_usage_reporting: true,
+      source: 'preset',
+    },
+  },
+  {
+    id: 'zhipu',
+    label: '智谱 GLM',
+    name: 'Zhipu GLM (智谱)',
+    kind: 'openai_compatible',
+    website_url: 'https://open.bigmodel.cn',
+    base_url: 'https://open.bigmodel.cn/api/paas/v4',
+    default_model: 'glm-4-plus',
+    capabilities: {
+      supported_categories: ['general_text', 'reasoning'],
+      supports_tool_calling: true,
+      supports_usage_reporting: true,
+      source: 'preset',
+    },
+  },
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    name: 'OpenAI',
+    kind: 'openai',
+    website_url: 'https://platform.openai.com',
+    base_url: 'https://api.openai.com/v1',
+    default_model: 'gpt-4.1',
+  },
+  {
+    id: 'anthropic',
+    label: 'Claude',
+    name: 'Anthropic',
+    kind: 'anthropic',
+    website_url: 'https://console.anthropic.com',
+    base_url: 'https://api.anthropic.com/v1',
+    default_model: 'claude-sonnet-4-20250514',
+  },
+  {
+    id: 'gemini',
+    label: 'Gemini',
+    name: 'Google Gemini',
+    kind: 'gemini',
+    website_url: 'https://aistudio.google.com',
+    base_url: 'https://generativelanguage.googleapis.com/v1beta',
+    default_model: 'gemini-2.5-pro',
+  },
+  {
+    id: 'groq',
+    label: 'Groq',
+    name: 'Groq',
+    kind: 'openai_compatible',
+    website_url: 'https://console.groq.com',
+    base_url: 'https://api.groq.com/openai/v1',
+    default_model: 'llama-3.3-70b-versatile',
+    capabilities: {
+      supported_categories: ['general_text', 'reasoning'],
+      supports_tool_calling: true,
+      supports_json_mode: true,
+      supports_usage_reporting: true,
+      source: 'preset',
+    },
+  },
+  {
+    id: 'ollama',
+    label: 'Ollama',
+    name: 'Ollama (Local)',
+    kind: 'ollama',
+    website_url: 'https://ollama.com',
+    base_url: 'http://127.0.0.1:11434',
+    default_model: 'qwen3:4b',
+    streaming_protocol: 'ndjson',
+  },
+  {
+    id: 'lmstudio',
+    label: 'LM Studio',
+    name: 'LM Studio (Local)',
+    kind: 'openai_compatible',
+    website_url: 'https://lmstudio.ai',
+    base_url: 'http://127.0.0.1:1234/v1',
+    default_model: 'local-model',
+    capabilities: {
+      supported_categories: ['general_text'],
+      source: 'preset',
+    },
+  },
+];
 
 export function defaultCapabilitiesForKind(kind: ProviderKind): ProviderCapabilities {
   switch (kind) {
@@ -267,6 +432,55 @@ export function validateCustomHeadersClient(headers: ProviderHeader[]): string |
   return null;
 }
 
+/**
+ * Validates an optional official provider website / console URL.
+ * Mirrors `aura-core::providers::validate_website_url`.
+ */
+export function validateWebsiteUrlClient(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  if (/[\s<>"'`\\;|&$\u0000-\u001F\u007F]/.test(trimmed)) {
+    return 'Official website URL cannot contain whitespace, control characters, or shell symbols.';
+  }
+  const lower = trimmed.toLowerCase();
+  if (!lower.startsWith('https://') && !lower.startsWith('http://')) {
+    return 'Official website URL must start with https:// or http://.';
+  }
+  const rest = lower.startsWith('https://') ? trimmed.slice(8) : trimmed.slice(7);
+  const authorityEnd = rest.search(/[/?#]/);
+  const authority = authorityEnd === -1 ? rest : rest.slice(0, authorityEnd);
+  if (!authority || authority.includes('@')) {
+    return 'Official website URL must have a valid host and no embedded credentials.';
+  }
+  try {
+    new URL(trimmed);
+  } catch {
+    return 'Enter a valid official website URL (e.g. https://platform.deepseek.com).';
+  }
+  return null;
+}
+
+/**
+ * Normalizes a provider API request base URL by trimming whitespace and
+ * trailing slashes, and stripping pasted OpenAI endpoint suffixes.
+ */
+export function normalizeProviderBaseUrlClient(
+  rawUrl: string,
+  kind: ProviderKind,
+): string {
+  let normalized = rawUrl.trim().replace(/\/+$/, '');
+  if (kind === 'openai' || kind === 'openai_compatible') {
+    const lower = normalized.toLowerCase();
+    for (const suffix of ['/chat/completions', '/completions', '/models']) {
+      if (lower.endsWith(suffix)) {
+        normalized = normalized.slice(0, -suffix.length).replace(/\/+$/, '');
+        break;
+      }
+    }
+  }
+  return normalized;
+}
+
 export function slugifyProviderId(name: string): string {
   const base = name
     .toLowerCase()
@@ -282,6 +496,7 @@ export function createBlankProvider(kind: ProviderKind = 'openai_compatible'): P
     id: '',
     name: '',
     kind,
+    website_url: meta.defaultWebsiteUrl,
     base_url: meta.defaultBaseUrl,
     default_model: meta.defaultModel,
     category_models: {},
@@ -304,6 +519,7 @@ export function createBlankProvider(kind: ProviderKind = 'openai_compatible'): P
             }
           : {},
     capabilities: defaultCapabilitiesForKind(kind),
+    auto_connect: true,
     enabled: true,
   };
 }
