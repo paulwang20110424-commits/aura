@@ -300,9 +300,12 @@ impl AgentOrchestrator {
             let Some(idx) = inner.tasks.iter().position(|t| t.id == task_id) else {
                 return Err(AgentError::TaskNotFound(task_id.to_string()));
             };
-            let t = &mut inner.tasks[idx];
+            let (status, fallback_idx) = {
+                let t = &inner.tasks[idx];
+                (t.status, t.current_step_index)
+            };
             if !matches!(
-                t.status,
+                status,
                 AgentTaskStatus::Failed | AgentTaskStatus::Cancelled | AgentTaskStatus::Paused
             ) {
                 return Err(AgentError::InvalidState(
@@ -314,26 +317,30 @@ impl AgentOrchestrator {
                 .context
                 .latest_checkpoint(task_id)
                 .map(|c| c.next_step_index)
-                .unwrap_or(t.current_step_index);
-            t.status = AgentTaskStatus::Pending;
-            t.last_error = None;
-            t.finished_at_ms = None;
-            t.current_step_index = cp.min(t.plan.steps.len().saturating_sub(1));
-            for s in t.plan.steps.iter_mut().skip(t.current_step_index) {
-                if !matches!(s.status, StepStatus::Verified | StepStatus::Skipped) {
-                    s.status = StepStatus::Pending;
-                    s.error = None;
+                .unwrap_or(fallback_idx);
+            let next_idx = {
+                let t = &mut inner.tasks[idx];
+                t.status = AgentTaskStatus::Pending;
+                t.last_error = None;
+                t.finished_at_ms = None;
+                t.current_step_index = cp.min(t.plan.steps.len().saturating_sub(1));
+                for s in t.plan.steps.iter_mut().skip(t.current_step_index) {
+                    if !matches!(s.status, StepStatus::Verified | StepStatus::Skipped) {
+                        s.status = StepStatus::Pending;
+                        s.error = None;
+                    }
                 }
-            }
-            t.updated_at_ms = now_unix_ms();
+                t.updated_at_ms = now_unix_ms();
+                t.current_step_index
+            };
             push_activity(
                 &mut inner,
                 Some(task_id.into()),
                 AgentKind::Direct,
                 "info",
-                format!("Recovering task from checkpoint at step {}.", t.current_step_index + 1),
+                format!("Recovering task from checkpoint at step {}.", next_idx + 1),
             );
-            t.current_step_index
+            next_idx
         };
 
         let snap = self.snapshot();
@@ -400,13 +407,14 @@ impl AgentOrchestrator {
 
             let (total_steps, max_retries, goal) = {
                 let mut inner = inner_ref.lock().expect("orchestrator mutex");
+                let max_retries = inner.prefs.max_retries_per_step;
                 let Some(t) = inner.tasks.iter_mut().find(|t| t.id == task_id) else {
                     mgr_ref.remove(&task_id);
                     return;
                 };
                 t.status = AgentTaskStatus::Running;
                 t.updated_at_ms = now_unix_ms();
-                (t.plan.steps.len(), inner.prefs.max_retries_per_step, t.goal.clone())
+                (t.plan.steps.len(), max_retries, t.goal.clone())
             };
             on_update(&snapshot_from_inner(&inner_ref, &reg_ref));
 

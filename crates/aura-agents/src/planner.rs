@@ -86,9 +86,14 @@ impl TaskPlanner {
         };
 
         let mut steps: Vec<PlannedStep> = Vec::new();
-        let mut push_step = |title: &str, instruction: String, agent: AgentKind, tool_name: &str| {
-            let idx = steps.len();
-            steps.push(PlannedStep {
+        fn make_step(
+            idx: usize,
+            title: &str,
+            instruction: String,
+            agent: AgentKind,
+            tool_name: &str,
+        ) -> PlannedStep {
+            PlannedStep {
                 index: idx,
                 title: title.to_string(),
                 instruction,
@@ -102,8 +107,14 @@ impl TaskPlanner {
                 verification_note: None,
                 started_at_ms: None,
                 finished_at_ms: None,
-            });
-        };
+            }
+        }
+        macro_rules! push_step {
+            ($title:expr, $instr:expr, $agent:expr, $tool:expr $(,)?) => {{
+                let idx = steps.len();
+                steps.push(make_step(idx, $title, $instr, $agent, $tool));
+            }};
+        }
 
         let wants_research = lower.contains("research")
             || lower.contains("find information")
@@ -131,7 +142,7 @@ impl TaskPlanner {
             || lower.contains("report");
 
         if wants_vision {
-            push_step(
+            push_step!(
                 "Inspect visual context",
                 format!("Analyze visual inputs relevant to: {trimmed}"),
                 pick(AgentKind::Vision),
@@ -139,7 +150,7 @@ impl TaskPlanner {
             );
         }
         if wants_research {
-            push_step(
+            push_step!(
                 "Discover candidate sources",
                 format!("Identify authoritative sources and key candidates for: {trimmed}"),
                 pick(AgentKind::Research),
@@ -147,7 +158,7 @@ impl TaskPlanner {
             );
         }
         if wants_browser {
-            push_step(
+            push_step!(
                 "Extract source details",
                 format!("Navigate candidate sources and extract comparable facts for: {trimmed}"),
                 pick(AgentKind::Browser),
@@ -155,7 +166,7 @@ impl TaskPlanner {
             );
         }
         if wants_desktop {
-            push_step(
+            push_step!(
                 "Execute desktop action",
                 format!("Perform and verify required desktop interaction for: {trimmed}"),
                 pick(AgentKind::ComputerUse),
@@ -163,7 +174,7 @@ impl TaskPlanner {
             );
         }
         if wants_coding {
-            push_step(
+            push_step!(
                 "Inspect code & propose changes",
                 format!("Analyze code structure, identify issues, and draft fixes for: {trimmed}"),
                 pick(AgentKind::Coding),
@@ -171,7 +182,7 @@ impl TaskPlanner {
             );
         }
         if lower.contains("compare") {
-            push_step(
+            push_step!(
                 "Synthesize structured comparison",
                 format!("Compare extracted findings side-by-side with clear criteria for: {trimmed}"),
                 pick(AgentKind::Research),
@@ -179,7 +190,7 @@ impl TaskPlanner {
             );
         }
         if wants_files {
-            push_step(
+            push_step!(
                 "Prepare files / organize output",
                 format!("Prepare local folder or file deliverable for: {trimmed}"),
                 pick(AgentKind::FileManagement),
@@ -187,7 +198,7 @@ impl TaskPlanner {
             );
         }
         if lower.contains("report") || lower.contains("summary") || lower.contains("summarize") {
-            push_step(
+            push_step!(
                 "Compile final report",
                 format!("Compile verified findings into a structured Markdown report for: {trimmed}"),
                 if wants_files {
@@ -200,13 +211,13 @@ impl TaskPlanner {
         }
 
         if steps.is_empty() {
-            push_step(
+            push_step!(
                 "Analyze task objective",
                 format!("Break down and resolve objective: {trimmed}"),
                 pick(AgentKind::Research),
                 "llm_direct",
             );
-            push_step(
+            push_step!(
                 "Synthesize verified answer",
                 format!("Deliver structured final response for: {trimmed}"),
                 AgentKind::Direct,
